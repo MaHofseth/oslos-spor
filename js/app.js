@@ -180,20 +180,23 @@ const backgroundText = () => past ? T.background([...scanOf(year).slice(1), west
 /* The background is slow to draw, so it is kept as a picture a little larger than the map (EDGE_PX on each side). Moving the map moves the picture; it is only drawn again when it no longer covers the map, when the year changes something in it, or when the map comes to rest at a new scale. */
 const EDGE_PX = () => W < 620 ? 64 : 120, slow = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
 const dprNow = () => Math.min(2, devicePixelRatio || 1);
+let slidAt = -1e4, drawnAt = 0, drawTime = 0, catchUp = 0;   // when the timeline was last dragged, and when the picture was last drawn and how long it took
 let pic = null, aim = null;   // the view the picture was drawn for, and where a flight is going
 const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } };
 const noFade = true, tint = true;   // the old maps stay when zoomed out, and lie as a drawing over the colours of the basic map
 const mapOut = s => noFade ? 0 : farOut(s), sharp = () => year < 1985 || tint && !!SHARP[scanOf(year)[1]], fadeAt = s => sharp() ? 1 - mapOut(s) : 1 - mapOut(s) - Math.max(0, Math.min(1, (s - .3) / .06));   // how strong the old maps are. Zoomed out they give way to drawTown(). Later sheets are calm enough for every other zoom, but blurry close up; from 1985 a closer view shows the dated streets instead, which are sharper
 function baseKey(p) { const m = fadeAt(p.z) > 0 ? [...readyWest(p), ...readyLayers()].map(l => l[1]).join() + sharpKey(p) : ""; return [W, H, noFade, tint, dprNow(), farOut(p.z) > 0 || tint ? [townAt(), year >= 1970 && year < 1985 ? year : ""].join() : "", !!P.sea, !!P.seaO, blocksAt(year) && blocks[blocksAt(year)] ? blocksAt(year) : "", m, year < 1970 ? EARLY ? early().map(r => r.y).join() : "" : roadYears.findLast(y => y <= year) + (ROADS.major ? "r" : "") + (closeUp(p.z, p) ? ROADS.street ? "s" : "n" : ""), ...["rail","railO","sea","limits","garden"].map(k => (H0[k] || []).map((r, i) => (k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b)) ? i : "").join())].join("|"); }
 const covers = (p, v) => { const e = EDGE_PX(), hw = (W / 2 + e + 1) / p.s, hh = (H / 2 + e + 1) / p.s; return Math.abs(v.x - p.x) + W / 2 / v.s <= hw && Math.abs(v.y - p.y) + H / 2 / v.s <= hh; };
+/* A picture takes many times longer than the lines, and in a quick drag every few years need a new one. The slower the computer, the longer it waits before the next. The last year always gets its own. */
+const rushed = () => { const now = performance.now(), wait = drawnAt + Math.min(300, 4 * drawTime) - now; if (wait <= 0 || now - slidAt > REST) return false; clearTimeout(catchUp); catchUp = setTimeout(repaint, Math.min(wait, REST) + 10); return true; };
 function placeBase(moving) {
-  noteMap(); if (!(tint && fadeAt(view.s) > 0)) wantBlocks(blocksAt(year)); wantRoads(view.s); wantOutside(view.s); wantEarly(); wantTown(); const fresh = pic && pic.key === baseKey(pic);
-  const keep = !fresh && pic && pic.W === W && pic.H === H && covers(pic, view) && mapOnItsWay();
+  moving ||= !!aim; noteMap(); if (!(tint && fadeAt(view.s) > 0)) wantBlocks(blocksAt(year)); wantRoads(view.s); wantOutside(view.s); wantEarly(); wantTown(); const fresh = pic && pic.key === baseKey(pic);
+  const keep = !fresh && pic && pic.W === W && pic.H === H && covers(pic, view) && (mapOnItsWay() || rushed());
   if (!moving || (aim || pic?.s === view.s) && performance.now() - asked > 100) wantSharp();
   if (keep) { readyLayers(); readyWest(view); }   // asks for the map
   else if (!fresh || !covers(pic, view) || (moving ? view.s / pic.s > 2.5 || !aim && !slow && Math.abs(fadeAt(view.s) - fadeAt(pic.z)) > .12 : pic.s !== view.s)) {
     const v = !moving ? view : aim && covers(aim, view) ? aim : pic && view.s < pic.s ? { x: view.x, y: view.y, s: view.s / 1.5 } : view;   // zooming out: draw more than is needed now, and sharpen it at rest
-    pic = { x: v.x, y: v.y, s: v.s, z: v === aim ? v.s : view.s, W, H }; pic.key = baseKey(pic); drawBase(pic); fetchNeighbours();   // z: the zoom it is seen at. How strong the old map is and how wide the lines are follow that, or the map would flash whenever a larger picture is drawn in advance
+    pic = { x: v.x, y: v.y, s: v.s, z: v === aim ? v.s : view.s, W, H }; pic.key = baseKey(pic); const t = performance.now(); drawBase(pic); drawnAt = performance.now(); drawTime = drawnAt - t; fetchNeighbours();   // z: the zoom it is seen at. How strong the old map is and how wide the lines are follow that, or the map would flash whenever a larger picture is drawn in advance
   }
   const d = dprNow(), k = view.s / pic.s, r = q => Math.round(q * d) / d;
   canvas.style.transform = `translate(${r((pic.x - view.x) * view.s)}px,${r((pic.y - view.y) * view.s)}px)${k === 1 ? "" : ` scale(${k})`}`;
@@ -971,13 +974,15 @@ function cardOf(q, i, quiet) {
   const more = el("div", { className: "more", id: "card" + i, hidden: true }, q.from < q.to ? el("div", { className: "d", textContent: `${q.from}–${q.to}` }) : null, el("p", { textContent: q.text }), photo, q.src.length ? el("div", { className: "src" }, T.cites, ...q.src.flatMap(([n, u]) => [el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(n) }), " "])) : null);
   const c = { q, head, more, box: el("div", { className: "card " + (q.kind || "") }, head, more) }; return c;
 }
+/* Does the text of the open card scroll, and how much of the map does the card cover? When the phone lies on its side the cards begin above the map. */
+function measureCard(c) { c.more.classList.toggle("long", c.more.scrollHeight > c.more.clientHeight + 1); cardRoom(); readTo = Math.max(cardRow, Math.round(c.box.getBoundingClientRect().bottom - map.getBoundingClientRect().top)); }
 /* Shows which card is chosen and which is open. */
 function markCards() {
   if (reading && reading !== sticky && (sticky || reading.n)) reading = null;
   for (const c of hand) {
     const on = !!sticky && c.q === sticky, up = c.q === reading, was = !c.more.hidden; c.box.classList.toggle("on", on); if (on) c.head.setAttribute("aria-current", "true"); else c.head.removeAttribute("aria-current");
     if (up === was) continue; const low = c.box.offsetHeight; c.more.hidden = !up; c.head.setAttribute("aria-expanded", up); if (!up) continue;
-    c.more.scrollTop = 0; c.more.classList.toggle("long", c.more.scrollHeight > c.more.clientHeight + 1); readTo = Math.max(cardRow, Math.round(c.box.getBoundingClientRect().bottom - map.getBoundingClientRect().top));   // when the phone lies on its side the cards begin above the map
+    c.more.scrollTop = 0; measureCard(c);
     if (!calm.matches) c.box.animate([{ clipPath: `inset(-20px -20px ${c.box.offsetHeight - low}px)` }, { clipPath: "inset(-20px)" }], { duration: 180, easing: "ease-out" });
   }
   const i = hand.findIndex(c => c.q === (sticky || reading)); if (i >= 0) toCard(i);
@@ -1012,7 +1017,7 @@ function go(y, opt = {}) {
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
   clearTimeout(go.h); go.h = setTimeout(() => history.replaceState(null, "", "#" + y), 250);
 }
-let sliding = 0, slideTo = 0; const slide = y => { slideTo = y; sliding ||= requestAnimationFrame(() => { sliding = 0; go(slideTo, { drag: true }); }); };   // never more than one year per frame
+let sliding = 0, slideTo = 0; const slide = y => { slideTo = y; sliding ||= requestAnimationFrame(() => { sliding = 0; slidAt = performance.now(); go(slideTo, { drag: true }); }); };   // never more than one year per frame
 range.oninput = () => slide(+range.value);
 /* Touch screens: the marker follows the finger from anywhere on the timeline. The browser's own slider only moves when the handle itself is dragged, so style.css lets touches pass through it. */
 const timeline = $("#time"); let finger = null;
@@ -1069,7 +1074,7 @@ map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", d
 $("#zin").onclick = () => zoomAt(W / 2, H / 2, 1.5); $("#zout").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5); $("#fit").onclick = wholeNetwork; $("#notes").onclick = () => showNotes(!notes, true);
 
 /* ---------- start ---------- */
-new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h || w === W && h === H) return; W = w; H = h; if (follow) { cancelAnimationFrame(anim); aim = null; Object.assign(view, overview(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }))); } paint(); layoutCallouts(); }).observe(map);
+new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h || w === W && h === H) return; W = w; H = h; if (follow) { cancelAnimationFrame(anim); aim = null; Object.assign(view, overview(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }))); } else { cardRoom(); const c = narrow.matches && hand.find(c => c.q === reading); if (c) measureCard(c); if (narrow.matches && sticky && before) { flyToEvent(sticky); deck.scrollLeft = cardLeft(cardAt); return; } } paint(); layoutCallouts(); }).observe(map);   // a phone is turned: the chosen place stays in view
 new ResizeObserver(drawBars).observe(track);
 try { fold(localStorage.getItem("folded") === "1"); showNotes(localStorage.getItem("notes") !== "0"); } catch { fold(false); showNotes(true); }
 readColors(); W = map.clientWidth; H = map.clientHeight;
