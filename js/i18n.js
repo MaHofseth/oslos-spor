@@ -4,6 +4,7 @@ window.I18N = (() => {
 "use strict";
 const STR = {
 en: {
+  loadError: "The map couldn’t load.", carsError: "The vehicle list couldn’t load.", retry: "Try again",
   locale: "en-GB", sources: "sources.html",
   title: "Oslos spor", pageTitle: "Oslos spor – Oslo’s trams and metro 1875–2026",
   tabYear: "Year", tabMap: "Map", tabLines: "Lines", tabCars: "Vehicles", tabAll: "Changes", tabAbout: "About",
@@ -28,6 +29,7 @@ en: {
   opened: d => `Opened ${d}`, closed: d => `, closed ${d}`, runBy: o => `Run by ${o}`, paused: (a, b, why) => `Paused ${a} – ${b}: ${why}`, ongoing: "ongoing", unsure: "Date or route uncertain",
 },
 nb: {
+  loadError: "Kartet kunne ikke lastes inn.", carsError: "Vogntypene kunne ikke lastes inn.", retry: "Prøv igjen",
   locale: "nb-NO", sources: "kilder.html",
   title: "Oslos spor", pageTitle: "Oslos spor – trikken og T-banen 1875–2026",
   tabYear: "Året", tabMap: "Kart", tabLines: "Linjer", tabCars: "Vogntyper", tabAll: "Endringer", tabAbout: "Om",
@@ -78,7 +80,16 @@ function ask() {
   box.oncancel = () => pick("nb");
   document.body.append(box); box.showModal();
 }
-function load() { ask();  for (const src of [text, "js/app.js" + v]) document.body.append(Object.assign(document.createElement("script"), { src, async: false })); }
+function load() {
+  const fail = () => document.getElementById("load-error").showModal();
+  if (!window.NETWORK) return fail();
+  // Both files are preloaded. Only run the app once its translations are available.
+  const script = (src, onload) => document.body.append(Object.assign(document.createElement("script"), { src, onload, onerror: fail }));
+  script(text, () => {
+    if (!window.TEXT) return fail();
+    script("js/app.js" + v, () => window.OSLO ? ask() : fail());
+  });
+}
 const keepYear = y => { for (const a of document.querySelectorAll(".lang a")) a.hash = y; };
 return { v, lang, t, apply, load, keepYear };
 })();
