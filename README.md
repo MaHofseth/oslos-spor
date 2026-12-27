@@ -1,6 +1,6 @@
 # Oslos spor
 
-A map of Oslo's tram and metro network for every year from 1875 to 2026: <https://trikk.martinhofseth.com>
+A map of Oslo's tram and metro network for every year from 1875 to 2026: <https://oslospor.no>
 
 Static HTML, CSS and JavaScript, hosted on GitHub Pages. No build step here: open `index.html` or serve the folder (for example `python3 -m http.server 8080`).
 
