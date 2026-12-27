@@ -5,7 +5,7 @@ window.I18N = (() => {
 const STR = {
 en: {
   locale: "en-GB", sources: "sources.html",
-  title: "Oslos spor", pageTitle: "Oslos spor, 1875–2026",
+  title: "Oslos spor", pageTitle: "Oslos spor – Oslo’s trams and metro 1875–2026",
   tabYear: "Year", tabMap: "Map", tabLines: "Lines", tabCars: "Vehicles", tabAll: "Changes", tabAbout: "About",
   details: "Year details", views: "Panel view", map: "Map of Oslo's tram and metro tracks", language: "Language",
   more2: "Show more", nextYear: "Next year", prevYear: "Previous year", zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "Fit the network", fitLong: "Fit the network to the map", notes: "Show or hide numbers and text boxes", notesLong: "Numbers and text boxes on the map",
@@ -29,7 +29,7 @@ en: {
 },
 nb: {
   locale: "nb-NO", sources: "kilder.html",
-  title: "Oslos spor", pageTitle: "Oslos spor 1875–2026",
+  title: "Oslos spor", pageTitle: "Oslos spor – trikken og T-banen 1875–2026",
   tabYear: "Året", tabMap: "Kart", tabLines: "Linjer", tabCars: "Vogntyper", tabAll: "Endringer", tabAbout: "Om",
   details: "Om året", views: "Visning", map: "Kart over trikke- og T-banespor i Oslo", language: "Språk",
   more2: "Vis mer", nextYear: "Neste år", prevYear: "Forrige år", zoomIn: "Zoom inn", zoomOut: "Zoom ut", fit: "Vis hele nettet", fitLong: "Vis hele nettet på kartet", notes: "Vis eller skjul tall og tekstbokser", notesLong: "Tall og tekstbokser på kartet",
