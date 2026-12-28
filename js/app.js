@@ -914,18 +914,17 @@ function metroRing(c, { y0, y1 }) {
     }
   } };
 }
-/* 1954: Letzie, an elephant from Cirkus Berny, met the Ekeberg tram on Grønlands torg. */
-function letzie(c, { w, h, x1, y1, side, text }) {
-  const left = side ? x1 + 3 : 0, right = side ? w - 45 : text + 4, floor = side ? y1 : h - .5;
-  const k = Math.max(.4, Math.min(side ? 1.1 : (floor - y1 - 1) / 28, (right - left) / 108));
-  const span = (right - left) / k, stop = span / 2 - 32, ink = css("--ink2");
+/* 1954: Letzie, an elephant from Cirkus Berny, met the Ekeberg tram on Grønlands torg. She walks in from the left edge and the tram drives in from the right edge. They meet by the year, the tram backs out again, and she follows. */
+function letzie(c, { w, h, x0, x1, y1, side }) {
+  const floor = side ? y1 : h - .5, k = side ? 1.1 : Math.max(22, Math.min(28, floor - y1 - 1)) / 28;   // on phones she reaches up behind the digits
+  const span = w / k, stop = side ? x1 / k + 18 : x0 / k + 25, ink = css("--ink2");
+  const met = Math.max(2.2, (stop + 30) * k / 45), back = met + 1.3, on = met + 2, brake = t => (1 - within(t, 0, met)) ** 2;
+  const away = (t, v) => v / k * (t < 0 ? 0 : t < 1 ? t * t / 2 : t - .5);   // sets off slowly, then keeps its speed
   const skin = dark.matches ? "#b6bfdb" : "#7c8caa", shade = dark.matches ? "#8191af" : "#526581";
-  return { end: 6.2, still: 3.1, draw(t) {
-    const arrive = 1 - ease(within(t, 0, 2.2)), lift = ease(within(t, 2.15, 2.9)) - ease(within(t, 3.7, 4.3));
-    const x = stop - (stop + 30) * arrive + (span + 20 - stop) * ease(within(t, 3.9, 6.2));
-    const tram = stop + 29 + (span - stop - 29) * (arrive + ease(within(t, 3.3, 5.5)));
-    c.beginPath(); c.rect(left, 0, right - left, floor + 1); c.clip();
-    c.translate(left, floor); c.scale(k, k);
+  return { end: on + .5 + (span + 30 - stop) * k / 58, still: met + 1, draw(t) {
+    const lift = ease(within(t, met - .1, met + .6)) - ease(within(t, on - .3, on + .3));
+    const x = stop - (stop + 30) * brake(t) + away(t - on, 58), tram = stop + 29 + (span - stop - 29) * brake(t) + away(t - back, 85);
+    c.translate(0, floor); c.scale(k, k);
     const block = (x, y, width, height, radius) => {
       c.beginPath();
       if (c.roundRect) c.roundRect(x, y, width, height, radius); else c.rect(x, y, width, height);
