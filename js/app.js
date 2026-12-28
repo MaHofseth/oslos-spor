@@ -785,7 +785,7 @@ const swatch = (m, rail) => { const s = sv("svg", { width: 34, height: 12, viewB
   if (m === "limit") l("--limit", 1.6, "7 4.5");
   if (m === "horse") l("--horse", 3.4, "7 4"); else if (COLOR[m]) l(COLOR[m], 3.4); if (m === "gone") l("--close", 3.4, "7 5"); if (m === "ghost") s.append(sv("path", { d: "M2 6H32", style: "stroke:var(--ghost);stroke-width:2;stroke-dasharray:.1 4.4;stroke-linecap:round" })); if (m === "susp") s.append(sv("path", { d: "M3 6H32", style: "stroke:var(--ink2);stroke-width:3;stroke-dasharray:.1 6;stroke-linecap:round" }));
   if (m === "stopped") s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--close);stroke-width:11;opacity:var(--glow2);stroke-linecap:round" }));
-  if (m === "new") { s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--open);stroke-width:11;opacity:var(--glow);stroke-linecap:round" })); } if (m === "loop") s.append(sv("circle", { cx: 17, cy: 6, r: 4.6, style: "fill:none;stroke:var(--tram);stroke-width:1.8" })); if (m === "way") s.append(sv("path", { d: arrowPath(17, 6, 0, 6), style: "fill:var(--open)" })); return s; };
+  if (m === "new") { s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--open-halo);stroke-width:11;opacity:var(--glow);stroke-linecap:round" })); } if (m === "loop") s.append(sv("circle", { cx: 17, cy: 6, r: 4.6, style: "fill:none;stroke:var(--tram);stroke-width:1.8" })); if (m === "way") s.append(sv("path", { d: arrowPath(17, 6, 0, 6), style: "fill:var(--open)" })); return s; };
 /* The cursor on "Trikk", "T-bane" or a company in the panel or the legend: its track stands out on the map while the rest steps back. mode, and the company if it is only one. */
 let kindOn = false;
 function showKind(mode, co) {
@@ -1362,7 +1362,7 @@ readColors(); W = map.clientWidth; H = map.clientHeight;
 const arrange = () => { placeLegend(); placeStep();
   /* On phones "Året" is only the map and the timeline: figures and legend go to "Linjer", the changes of the year to the cards on the map. "Endringer" is the list of all years. */
   $("#tab-year").textContent = narrow.matches ? T.tabMap : T.tabYear;   // on phones this tab is only the map
-  if (narrow.matches) { $("#view-lines").before($("#totals")); $("#view-lines").after($("#more"), $("#key")); $("#view-all").before($("#changes-title"), $("#changes"), $("#quiet"), $("#loops")); $("#view-about").before($(".lang")); }
+  if (narrow.matches) { $("#map-summary").append($("#totals")); $("#view-lines").after($("#more"), $("#key")); $("#view-all").before($("#changes-title"), $("#changes"), $("#quiet"), $("#loops")); $("#view-about").before($(".lang")); }
   else $(".top").append($(".lang")), $("#view-year").append(...["totals", "changes-title", "changes", "quiet", "loops", "more", "key"].map(k => $("#" + k)));
 };
 narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); dealt = null; deal(); if (sticky) rowOf(sticky)?.classList.add("on"); layoutCallouts(); }); arrange();

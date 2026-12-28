@@ -19,9 +19,9 @@
 <meta property="og:image:alt" content="Kart over Oslo i 1966, da de første T-banelinjene åpnet og trikkelinjer ble lagt ned">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c6ddd'/%3E%3Cpath d='M12.5 10.5 16 6 19.5 10.5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M7 10H25A3 3 0 0 1 28 13V23H4V13A3 3 0 0 1 7 10Z' fill='%23fff'/%3E%3Cpath d='M7 13H11V17.5H7ZM14 13H18V17.5H14ZM21 13H25V17.5H21Z' fill='%231c6ddd'/%3E%3Ccircle cx='10' cy='24' r='2.4' fill='%23fff'/%3E%3Ccircle cx='22' cy='24' r='2.4' fill='%23fff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=79415b63">
-<script src="js/i18n.js?v=79415b63"></script>
-<link rel="preload" href="js/app.js?v=79415b63" as="script">
+<link rel="stylesheet" href="css/style.css?v=a78d8b1b">
+<script src="js/i18n.js?v=a78d8b1b"></script>
+<link rel="preload" href="js/app.js?v=a78d8b1b" as="script">
 </head>
 <body>
 <div id="app" data-tab="year">
@@ -63,6 +63,7 @@
 
   <section id="cards"><div></div></section>
 
+  <div id="map-summary">
   <main id="map" aria-label="Kart over trikke- og T-banespor i Oslo" data-label="map">
     <div id="stage">
       <canvas id="base" aria-hidden="true"></canvas>
@@ -91,6 +92,7 @@
     <div id="tip" role="status" hidden></div>
     <div id="credit" data-html="credit">Kartdata © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMaps bidragsytere</a>. <span id="bg"></span></div>
   </main>
+  </div>
 
   <footer id="time" aria-label="Tidslinje" data-label="timeline">
     <div id="barkey"><span data-t="barUp">Åpnet spor</span><span data-t="barDown">Stengt spor</span></div>
@@ -114,7 +116,7 @@ loadError.oncancel = e => e.preventDefault();
 if (window.I18N) I18N.apply();
 else loadError.showModal();
 </script>
-<script src="js/network.js?v=79415b63"></script>
+<script src="js/network.js?v=a78d8b1b"></script>
 <script>if (window.I18N) I18N.load()</script>
 </body>
 </html>
