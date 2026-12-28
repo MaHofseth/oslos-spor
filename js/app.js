@@ -811,7 +811,7 @@ function drawPanel() {
       const more = el("div", { className: "more", hidden: list.length > 1 }, text, e.n ? el("button", { className: "jump", textContent: T.show, onclick: () => { if (sticky === e) sticky = null; focusEvent(e, row); } }) : null, photo, src), mark = () => row.setAttribute("aria-expanded", !more.hidden);
       row.onclick = () => { more.hidden = !more.hidden; mark(); }; mark(); ol.append(el("li", {}, row, more)); continue;
     }
-    if (e.n) { row.title = T.show; row.onclick = () => focusEvent(e, row); row.onpointerenter = () => { pointed = e; setFocus(e.segs); }; row.onpointerleave = () => { pointed = null; setFocus(sticky?.segs); }; }
+    if (e.n) { row.title = T.show; row.onclick = () => focusEvent(e, row); row.onpointerenter = () => { pointed = e; setFocus(litBy(e)); }; row.onpointerleave = () => { pointed = null; setFocus(sticky && litBy(sticky)); }; }
     ol.append(el("li", {}, row, snap, src));
   } }; rows(list, ol); trains?.panel();
   if (list.length && facts.length) q.append(el("h2", { textContent: T.also(year) })); for (const n of facts) q.append(el("div", { className: "note" }, el("strong", { textContent: n.title }), n.from < n.to ? el("div", { className: "d", textContent: `${n.from}–${n.to}` }) : "", el("p", { textContent: n.text }), (n.photo && photoButton(n.photo, n.title)) || "", el("div", { className: "src" }, T.cites, ...n.src.flatMap(([t, u]) => [el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(t) }), " "]))));   // what else went on: not a change, so no number and no mark on the map
@@ -897,6 +897,8 @@ function drawCars() {
 let sticky = null, before = null;   // the chosen change, and how the map was before it or a line was chosen (null when someone has moved the map since)
 const remember = () => before || { ...(aim || view), follow };
 function goBack() { const b = before; before = null; if (!b) { paint(); layoutCallouts(); } else if (b.follow) wholeNetwork(); else flyTo({ x: b.x, y: b.y, s: b.s }); }
+/* The stretches that light up with a change: its own, and the turning loops and sidings beside them that the map shows as opened or closed on the same day. They are stretches of their own in the data, but to the reader they are part of the line. */
+const litBy = e => e.rail ? e.segs : e.lit ||= (own => [...e.segs, ...segs.filter(s => { if (!(s.depot >= 3) || e.segs.includes(s.id)) return false; const t = stateAt(s, e.y); return (t.isNew && s.open === e.date || t.gone && s.close === e.date) && s.p.some(p => near(p, own, 30)); }).map(s => s.id)])(e.segs.map(i => byId[i]).filter(Boolean));
 function setFocus(ids) {
   const previous = focusIds;
   focusIds = !line && ids?.length ? new Set(ids) : null;
@@ -913,10 +915,10 @@ function focusEvent(e, row) {
   if (narrow.matches) { tab("year"); scrollTo(0, 0); }
   if (line) { setLine(null); drawNetwork(); }
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); if (sticky === e) { sticky = null; setFocus(null); goBack(); return; }
-  before = remember(); sticky = e; row.classList.add("on"); setFocus(e.segs); setFollow(false); flyToEvent(e);
+  before = remember(); sticky = e; row.classList.add("on"); setFocus(litBy(e)); setFollow(false); flyToEvent(e);
 }
 function flyToEvent(e) {
-  const l = e.box ? [e] : e.segs.map(i => byId[i]).filter(Boolean);
+  const l = e.box ? [e] : litBy(e).map(i => byId[i]).filter(Boolean);
   if (!l.length) return flyTo({ x: e.at[0], y: e.at[1] - cardRoom() / 2 / .3, s: .3 }); const b = boundsOf(l), [x, y] = anchor(e), all = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], t = fitTarget(all, .24, .5); flyTo(underButtons([...l.filter(s => s.p), { p: [[x, y]] }], t) ? fitTarget(all, .16, t.s, aboveStep()) : t);   // the number too, which can lie outside the stretches
 }
 /* From the map to the text: a click on a box or its number opens the change in the list and marks it like a click there. The map stays where it is. Phones have cards instead. */
@@ -924,7 +926,7 @@ const rowOf = e => e.row || $("#changes").children[pinned(year).indexOf(e)].firs
 function readEvent(e) {
   if (narrow.matches && !e.rail) { if (sticky !== e) focusEvent(e, rowOf(e)); else if (reading !== e) tapCard(hand.find(c => c.q === e)); return; }   // the first tap finds the card, the next one opens it
   if (folded()) fold(false); picked = null; if (line) { setLine(null); setFollow(false); drawNetwork(); } tab(narrow.matches ? "all" : "year"); const row = rowOf(e), li = row.closest("li");
-  document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); sticky = e; row.classList.add("on"); setFocus(e.segs); if (row.getAttribute("aria-expanded") === "false") row.click();
+  document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); sticky = e; row.classList.add("on"); setFocus(litBy(e)); if (row.getAttribute("aria-expanded") === "false") row.click();
   li.scrollIntoView({ block: li.offsetHeight > innerHeight * .6 ? "start" : "center", behavior: calm.matches ? "auto" : "smooth" });
 }
 /* From the list of all changes: the year, the place on the map and the text. A change without a place opens its text. */
