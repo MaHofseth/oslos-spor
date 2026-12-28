@@ -271,13 +271,16 @@ const plainFile = location.protocol === "file:" || !window.createImageBitmap;
 const fetchIt = (src, how) => plainFile ? new Promise((ok, no) => Object.assign(new Image(), { onload() { ok(this); }, onerror: no, src })) : fetch(src, how).then(r => r.ok ? r.blob() : Promise.reject(r.status));
 const decode = file => plainFile ? file : createImageBitmap(file), load = src => fetchIt(src).then(decode);
 const scrap = document.createElement("canvas"), fileOf = (name, k, x, y) => `maps/${name}/${k}/${x}_${y}.webp${I18N.v}`;
-/* In dark mode the print is lighter than the blocks and the streets darker. Zoomed out they share a pixel and would become just the colour of the blocks, so there the lines fade and the streets stay. The names on the map do not fade: there the squares hold them once more (n), after the other layers. Only on the sheets from 1956 on: on the older ones the roads outside the city are themselves lines. */
+/* The regional maps repeat recognised lettering in a separate strip (n).
+   Ease back the rest of the print gradually in dark mode. It includes paths
+   and parts of names as well as the bright outlines of dark city streets. */
 function colourIn(im, name, level) {
-  const fine = SHARP[name][0] * 2 ** level, ink = dark.matches && fine > 3.5 && /[rv]/.test(SHARP[name][1]) ? fine > 7 ? .1 : .65 : 1, at = SHARP[name][1].indexOf("n") + 1, names = ink < 1 && at && im.height > at * SIDE;
+  const at = SHARP[name][1].indexOf("n") + 1, names = dark.matches && at > 0 && im.height > at * SIDE;
+  const ink = names ? [1, .9, .8, .65][level] : 1;
   const to = document.createElement("canvas"), g = to.getContext("2d"), p = scrap.getContext("2d"), n = SIDE; to.width = to.height = n; sizeTo(scrap, n, n); g.fillStyle = C.land; g.fillRect(0, 0, n, n);
   [...SHARP[name][1]].forEach((k, i) => { if (k === "n") return; const own = k === "i" && names; p.globalCompositeOperation = "copy"; p.globalAlpha = own ? ink : 1; p.drawImage(im, 0, (i + 1) * n, n, n, 0, 0, n, n);
     if (own) { p.globalCompositeOperation = "lighter"; p.globalAlpha = 1 - ink; p.drawImage(im, 0, at * n, n, n, 0, 0, n, n); }
-    p.globalAlpha = 1; p.globalCompositeOperation = "source-in"; p.fillStyle = C[LAYERS[k]]; p.fillRect(0, 0, n, n); g.globalAlpha = k === "s" ? SOLID : k === "t" ? UNDER70 : k === "i" && !own ? ink : 1; g.drawImage(scrap, 0, 0); });
+    p.globalAlpha = 1; p.globalCompositeOperation = "source-in"; p.fillStyle = C[LAYERS[k]]; p.fillRect(0, 0, n, n); g.globalAlpha = k === "s" ? SOLID : k === "t" ? UNDER70 : 1; g.drawImage(scrap, 0, 0); });
   g.globalAlpha = 1; g.globalCompositeOperation = "destination-in"; g.drawImage(im, 0, 0, n, n, 0, 0, n, n); return to;
 }
 const breathe = () => new Promise(ok => setTimeout(ok));
@@ -348,8 +351,11 @@ function drawGround(much) {   // top map first: each keeps the ones below out of
 const budget = () => slow || touch || narrow.matches ? 16e6 : 50e6;   // pixels kept in coloured squares, 4 bytes each
 /* The squares of a map that a view needs. null: the whole sheet is sharp enough. */
 function squaresFor(m, v, above) {
-  if (!SHARP[m[1]]) return null; const [res, , levels] = SHARP[m[1]], last = levels.length - 1, e = EDGE_PX() / 2, w = (W / 2 + e) / v.s, h = (H / 2 + e) / v.s, dpr = slow ? Math.min(1.5, dprNow()) : dprNow();
-  for (let k = Math.max(0, Math.floor(Math.log2((touch ? 1.5 : 1.3) / (v.z * dpr) / res))); k < last; k++) {
+  if (!SHARP[m[1]]) return null; const [res, layers, levels] = SHARP[m[1]], last = levels.length - 1, e = EDGE_PX() / 2, w = (W / 2 + e) / v.s, h = (H / 2 + e) / v.s, dpr = slow ? Math.min(1.5, dprNow()) : dprNow();
+  // Avoid enlarging the coarse regional tiles while thin strokes are still
+  // legible. Keep the full-resolution threshold and the tile budget unchanged.
+  const scale = v.z * dpr * res, limit = dark.matches && layers.includes("n") && scale < .5 ? 1.15 : touch ? 1.5 : 1.3;
+  for (let k = Math.max(0, Math.floor(Math.log2(limit / scale))); k < last; k++) {
     const d = res * 2 ** k * SIDE, rows = levels[k], out = [], x0 = Math.max(0, Math.floor((v.x - w - m[2]) / d)), y0 = Math.max(0, Math.floor((v.y - h - m[3]) / d));
     for (let y = y0; y < rows.length && y * d + m[3] < v.y + h; y++) for (let x = x0; x < rows[y].length && x * d + m[2] < v.x + w; x++) if (+rows[y][x] && !(above && hides(above, m[2] + x * d, m[3] + y * d, d))) out.push({ key: `${m[1]}/${k}/${x}_${y}`, name: m[1], k, x, y, at: [m[2] + x * d, m[3] + y * d, d] });
     if (out.length * SIDE * SIDE <= budget() * .8) return out;
