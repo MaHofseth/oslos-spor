@@ -53,7 +53,7 @@ h1{font-size:17px;font-weight:700;margin:0}
 }
 .era{padding-top:8px;margin-bottom:-8px;font-size:13px;line-height:1.4;color:var(--ink2)}
 .era strong{display:block;color:var(--ink);font-size:14px}
-/* The centenary, 1975 */
+/* The small surprises in some years (eggs in app.js) */
 .yearhead{position:relative} .yearhead>*{position:relative;z-index:1} .yearhead>#sparks{position:absolute;z-index:0;inset:0 0 auto;width:100%;height:calc(100% - var(--poph,42px));pointer-events:none} #sparks[hidden]{display:none} .folded .yearhead>#sparks{height:calc(var(--top) + var(--text))} .folded #year.hat::before{display:none}
 #year.hat::before{content:"";position:absolute;right:-.05em;bottom:calc(100% - .1em);width:.36em;height:.43em;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 48'><defs><clipPath id='c'><path d='M20 7 36 42Q20 48 4 42Z'/></clipPath></defs><g clip-path='url(%23c)'><path fill='%23d8264f' d='M0 0H40V48H0z'/><path stroke='%23ffc52e' stroke-width='5' d='M-2 25 40 9M-2 39 42 22M2 53 44 36'/></g><circle cx='20' cy='7' r='5.5' fill='%233f86f0'/></svg>") center/contain no-repeat;transform:rotate(14deg);transform-origin:50% 90%;animation:hat .5s cubic-bezier(.3,1.5,.6,1)} @keyframes hat{from{transform:translateY(-.5em) rotate(-20deg);opacity:0}} @media (prefers-reduced-motion:reduce){#year.hat::before{animation:none}}
 /* Cut the empty space above and below the letters, so the heading starts level with the top of the digits in any font. Safari trims wrongly when the line height is under 1. */

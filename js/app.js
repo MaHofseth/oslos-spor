@@ -767,28 +767,201 @@ function placeLegend() { $(narrow.matches ? "#key" : folded() ? ".yearhead" : "#
 const folded = () => !narrow.matches && $("#app").classList.contains("folded");
 function fold(on, save) {
   $("#app").classList.toggle("folded", on); const b = $("#fold"), text = on ? T.unfold : T.fold; b.setAttribute("aria-expanded", !on); b.setAttribute("aria-label", text); b.title = text;
-  placeLegend(); if (party.years.includes(year)) celebrate(); if (save) try { localStorage.setItem("folded", on ? 1 : 0); } catch { /* storage switched off */ }
+  placeLegend(); if (eggs[year]) celebrate(); if (save) try { localStorage.setItem("folded", on ? 1 : 0); } catch { /* storage switched off */ }
 }
 $("#prev").onclick = () => go(year - 1); $("#next").onclick = () => go(year + 1);   // phones: one year at a time, where the thumb is
 $("#down").onclick = () => scrollTo({ top: map.offsetTop + map.offsetHeight, behavior: calm.matches ? "auto" : "smooth" });   // phones: past the map, to the text
 $("#fold").onclick = () => fold(!folded(), true);
-/* The trams turn 100 and 150: a party hat on the year (not on the folded card) and fireworks behind it, in the colours of the lines. The fireworks stop by themselves. */
-const party = { years: [1975, 2025], anim: 0, wait: 0 };
+/* Small surprises by the year in the panel, drawn on a canvas behind it. They stop by themselves, wait until the slider rests, and are a still picture for those who want less motion.
+   Each one is given the canvas and where there is room, and gives back: draw(seconds since the start, seconds since the last picture), end = when it is over, still = the moment that is shown without motion. */
+const eggs = { 1894: firstTram, 1900: lastHorse, 1937: goldfish, 1954: letzie, 1975: fireworks, 2006: metroRing, 2025: fireworks }, egg = { anim: 0, wait: 0 };
+const within = (t, from, to) => Math.min(1, Math.max(0, (t - from) / (to - from))), ease = k => k * k * (3 - 2 * k);
 function celebrate() {
-  const on = party.years.includes(year), cv = $("#sparks"), c = cv.getContext("2d"); $("#year").classList.toggle("hat", on);
-  cancelAnimationFrame(party.anim); clearTimeout(party.wait); cv.hidden = !on; if (cv.hidden) return;
-  const w = cv.clientWidth, h = cv.clientHeight, era = $(".era"), text = era.offsetLeft - 8, below = era.offsetTop - 4, q = devicePixelRatio || 1, cols = ["--tram", "--metro", "--suburban", "--ks"].map(css), bits = []; cv.width = w * q; cv.height = h * q; c.lineCap = "round"; let shots = 0;
+  const make = eggs[year], cv = $("#sparks"), c = cv.getContext("2d"), yr = $("#year"); yr.classList.toggle("hat", make === fireworks);
+  cv.style.zIndex = make === metroRing ? "2" : "";   // only the metro runs on the digits themselves
+  cancelAnimationFrame(egg.anim); clearTimeout(egg.wait); cv.hidden = !make; if (cv.hidden || !cv.clientWidth) return;
+  const w = cv.clientWidth, h = cv.clientHeight, q = devicePixelRatio || 1, era = $(".era"), f = getComputedStyle(yr); cv.width = w * q; cv.height = h * q; c.lineCap = c.lineJoin = "round";
+  c.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`; const m = c.measureText(year), high = m.actualBoundingBoxAscent, mid = yr.offsetTop + (yr.offsetHeight + parseFloat(f.paddingTop)) / 2, x0 = yr.offsetLeft;
+  const e = make(c, { w, h, x0, x1: x0 + m.width, y0: mid - high / 2, y1: mid + high / 2, side: folded(), text: era.offsetLeft - 8, below: era.offsetTop - 4 });   // the digits are x0–x1, y0–y1. side: the folded card, where the room is to the right of them
+  const draw = (t, dt) => { c.setTransform(q, 0, 0, q, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, w, h); c.save(); e.draw(t, dt); c.restore(); };
+  if (calm.matches) return draw(e.still, e.still);
+  let last = 0, run = 0; const step = now => { const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now; run += dt; if (run < e.end) { draw(run, dt); egg.anim = requestAnimationFrame(step); } else c.clearRect(0, 0, w, h); };
+  egg.wait = setTimeout(() => { egg.anim = requestAnimationFrame(step); }, 160);   // not while the slider only passes by
+}
+/* 1975 and 2025: the trams turn 100 and 150. A party hat on the year (not on the folded card) and fireworks in the colours of the lines. */
+function fireworks(c, { w, h, side, text, below }) {
+  const cols = ["--tram", "--metro", "--suburban", "--ks"].map(css), bits = []; let shots = 0, next = 0;
   const burst = () => {
     const x = w * [.2, .78, .42, .1, .92, .6][shots % 6] + Math.random() * 16 - 8, y = h * [.34, .3, .6, .7, .62, .24][shots % 6], n = 26, col = cols[shots++ % cols.length], pow = h * (.9 + Math.random() * .3);
     for (let i = 0; i < n; i++) { const a = (i + Math.random() * .6) / n * 2 * Math.PI, v = pow * (i % 2 ? 1 : .6); bits.push({ x, y, a, v, col, t: 0, life: 1.1 + Math.random() * .5 }); }
   };
-  const draw = dt => {   // each spark slows down as it flies out, and falls a little
-    c.setTransform(q, 0, 0, q, 0, 0); c.clearRect(0, 0, w, h); c.lineWidth = 1.7;
-    for (const b of bits) { b.t += dt; const k = b.t / b.life; if (k >= 1) continue; const at = t => { const r = b.v * .5 * (1 - Math.exp(-2.6 * t)); return [b.x + Math.cos(b.a) * r, b.y + Math.sin(b.a) * r + 16 * t * t]; }; c.globalAlpha = ((folded() ? at(b.t)[1] > below : at(b.t)[0] > text) ? .45 : .9) * (1 - k * k); c.strokeStyle = b.col; c.beginPath(); c.moveTo(...at(Math.max(0, b.t - .13))); c.lineTo(...at(b.t)); c.stroke(); }
-  };
-  if (calm.matches) { for (let i = 0; i < 5; i++) burst(); draw(.4); return; }
-  let last = 0, next = 0, run = 0; const step = now => { const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now; run += dt; if (run >= next && run < 7) { burst(); next = run + .38; } draw(dt); if (run < 9) party.anim = requestAnimationFrame(step); else c.clearRect(0, 0, w, h); };
-  c.clearRect(0, 0, w, h); party.wait = setTimeout(() => { party.anim = requestAnimationFrame(step); }, 160);   // not while the slider only passes by
+  return { end: 9, still: .4, draw(t, dt) {   // each spark slows down as it flies out, and falls a little
+    if (calm.matches) for (let i = 0; i < 5; i++) burst(); else if (t >= next && t < 7) { burst(); next = t + .38; } c.lineWidth = 1.7;
+    for (const b of bits) { b.t += dt; const k = b.t / b.life; if (k >= 1) continue; const at = t => { const r = b.v * .5 * (1 - Math.exp(-2.6 * t)); return [b.x + Math.cos(b.a) * r, b.y + Math.sin(b.a) * r + 16 * t * t]; }; c.globalAlpha = ((side ? at(b.t)[1] > below : at(b.t)[0] > text) ? .45 : .9) * (1 - k * k); c.strokeStyle = b.col; c.beginPath(); c.moveTo(...at(Math.max(0, b.t - .13))); c.lineTo(...at(b.t)); c.stroke(); }
+  } };
+}
+/* 1894, the first electric tram: one of the blue cars (class A, as in js/cars.js) drives behind the year. The line under the year is its rail and the line over it is the wire, where the pole sparks. On the folded card it is small and drives level with the year, with a short piece of wire of its own. */
+const CLASS_A = [["ink2", 1.9, -.72, 2.6, .16, 0], ["ink2", .1, -.85, 6.2, .16, 0], ["ink2", .07, -2.88, .07, 1.2, 0], ["ink2", 6.26, -2.88, .07, 1.2, 0], ["#1f3f80", 1.15, -1.75, 4.1, 1.03, .12], ["#2c4f94", 1.15, -2.95, 4.1, 1.25, .1], ["#d9d3c4", 1.15, -1.72, 4.1, .07, 0], ...[1.31, 2.29, 3.27, 4.25].map((x, i) => ["#ffd772", x, -2.66, .84, .84, .08, 3 - i]), ["#2c4f94", 1.25, -3.28, 3.9, .3, .06], ["#d9d3c4", 0, -3.02, 6.4, .17, .08], ["#1f3f80", 0, -1.72, .42, 1, .08], ["#1f3f80", 5.98, -1.72, .42, 1, .08]];
+function firstTram(c, { w, h, x1, y1, side, text }) {
+  const k = side ? Math.min(6.6, (y1 - 6) / 4.9) : h / 4.8, floor = side ? y1 : h, wire = side ? floor - 4.78 * k : 1;
+  const end = side ? w - 50 : w, long = 6.4 * k, v = side ? 9.5 * k : w / 3.6;
+  const ink = css("--ink2"), cols = [css("--tram"), "#ffb52e", dark.matches ? "#dff1ff" : "#4fa8ff"], bits = [];
+  let next = 0, n = 0;
+  const veil = c.createLinearGradient(text - 12, 0, text + 14, 0); veil.addColorStop(0, "rgb(0 0 0/.62)"); veil.addColorStop(1, "rgb(0 0 0/.2)");   // paler behind the year, and much paler behind the text
+  // In the open panel the car starts parked. The pole touches the wire, then the four windows light up.
+  const pole = Math.hypot(1.2, 2.6), contact = side ? 0 : .85, start = side ? -long : Math.max(6, (text - long) / 2);
+  const still = side ? ((x1 + end - long) / 2 - start) / v : 1.42;
+  return { end: (w - start) / v + (side ? 1 : 3), still, draw(t, dt) {
+    const moving = Math.max(0, t - 1.6), travel = side ? t : moving < 1 ? moving * moving / 2 : moving - .5;
+    const x = start + travel * v, tip = x + .5 * k;
+    const angle = Math.atan2(1.2, 2.6) * (side ? 1 : ease(within(t, .24, contact)));
+    c.save(); c.translate(x + long, floor); c.scale(-k, k);
+    c.strokeStyle = ink; c.lineWidth = .1; c.beginPath(); c.moveTo(3.2, -3.28); c.lineTo(3.3, -3.58);
+    c.lineTo(3.3 + pole * Math.cos(angle), -3.58 - pole * Math.sin(angle)); c.stroke();
+    for (const [col, a, b, l, m, r, pane] of CLASS_A) {
+      const unlit = !side && pane != null && t < contact + pane * .11;
+      c.fillStyle = unlit ? "#33424c" : col === "ink2" ? ink : col;
+      c.beginPath(); if (r && c.roundRect) c.roundRect(a, b, l, m, r); else c.rect(a, b, l, m); c.fill();
+    }
+    for (const q of [2.4, 4]) { c.fillStyle = ink; c.beginPath(); c.arc(q, -.42, .4, 0, 7); c.fill(); c.fillStyle = "#d9d3c4"; c.beginPath(); c.arc(q, -.42, .12, 0, 7); c.fill(); } c.restore();
+    if (side) {
+      const near = 9 * k, a = Math.max(0, tip - near), b = Math.min(end, tip + near), g = c.createLinearGradient(tip - near, 0, tip + near, 0); g.addColorStop(0, "transparent"); g.addColorStop(.5, ink); g.addColorStop(1, "transparent");
+      if (b > a) { c.globalAlpha = .7; c.strokeStyle = g; c.lineWidth = .9; c.beginPath(); c.moveTo(a, wire); c.lineTo(b, wire); c.stroke(); c.globalAlpha = 1; }
+    } else {
+      c.globalCompositeOperation = "destination-in"; c.globalAlpha = ease(within(t, 0, .26));
+      c.fillStyle = veil; c.fillRect(0, 0, w, h); c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    }
+    if (narrow.matches) { c.fillStyle = css("--line"); c.fillRect(0, 0, w, 1); }   // on phones there is no line over the year
+    if (!side && t >= contact && t < contact + .85) {
+      const at = tip + (t - contact) * (w + 80) / .85;
+      const pulse = c.createLinearGradient(at - 80, 0, at, 0);
+      pulse.addColorStop(0, "transparent"); pulse.addColorStop(.88, cols[0]); pulse.addColorStop(1, cols[2]);
+      c.fillStyle = pulse; c.fillRect(at - 80, 0, 80, 2);
+    }
+    if (t >= contact && t >= next && tip > 0 && tip < end) {   // some big showers, and a little in between
+      const big = calm.matches || n++ % 5 === 0; next = t + .12; for (let i = big ? side ? 16 : 22 : side ? 3 : 4; i--;) { const a = Math.random() * Math.PI * (side ? 2 : 1), s = (big ? 25 + Math.random() * 65 : 15 + Math.random() * 35) * (side ? .7 : 1); bits.push({ x: tip, y: wire, vx: Math.cos(a) * s - v * .15, vy: Math.sin(a) * s * .7, t: calm.matches ? .2 - dt : 0, life: (.4 + Math.random() * .5) * (side ? .75 : 1), col: cols[i % 3] }); }
+    }
+    c.lineWidth = 1.7; for (const b of bits) { b.t += dt; const q = b.t / b.life; if (q >= 1) continue; const at = t => [b.x + b.vx * t, b.y + b.vy * t + 45 * t * t]; c.globalAlpha = (1 - q * q) * (!side && b.x > text ? .6 : 1); c.strokeStyle = b.col; c.beginPath(); c.moveTo(...at(Math.max(0, b.t - .08))); c.lineTo(...at(b.t)); c.stroke(); }
+  } };
+}
+/* 1900, the last horse tram: the horse walks along the line under the year (on the folded card beside the year, where the room is), stops, looks back once and leaves. */
+function lastHorse(c, { w, h, x1, y1, side }) {
+  const size = (side ? 30 : Math.max(22, Math.min(28, h - y1 - 1))) / 31, floor = side ? y1 : h, v = 40 * Math.max(.7, size), a = -24 * size, stop = side ? x1 + 22 : x1 - 15 * size, t1 = (stop - a) / v, t2 = t1 + 2.6, end = t2 + (w + 26 * size - stop) / v, col = css("--horse"), mane = dark.matches ? "#8a5a34" : "#2f1708";
+  const leg = (x, p, go) => { const up = Math.sin(p) * .42 * go, knee = Math.max(0, Math.cos(p)) * .75 * go, kx = x + Math.sin(up) * 6.6, ky = -13.4 + Math.cos(up) * 6.6; c.beginPath(); c.moveTo(x, -14); c.lineTo(kx, ky); c.lineTo(kx + Math.sin(up - knee) * 6.4, ky + Math.cos(up - knee) * 6.4); c.stroke(); };
+  return { end, still: t1 + 1.3, draw(t) {
+    const x = t < t1 ? a + v * t : t < t2 ? stop : stop + v * (t - t2), go = t < t1 ? 1 - within(t, t1 - .25, t1) : within(t, t2, t2 + .25), p = x / size * .24, turn = 1 - 2 * (ease(within(t, t1 + .4, t1 + .75)) - ease(within(t, t1 + 1.9, t1 + 2.25)));
+    c.translate(x, floor - .4 + Math.abs(Math.sin(p)) * -.6 * go); c.scale(size, size); c.strokeStyle = c.fillStyle = col;
+    c.lineWidth = 2; c.save(); c.globalAlpha *= .6; leg(-6, p + Math.PI, go); leg(8, p + Math.PI * 1.5, go); c.restore(); c.lineWidth = 2.4; leg(-8, p, go); leg(6.5, p + Math.PI / 2, go);
+    c.beginPath(); c.moveTo(-10, -19); c.bezierCurveTo(-6, -23, -2, -20, 3, -20.5); c.bezierCurveTo(7, -21, 9, -25, 11, -28); c.lineTo(15.5, -26); c.bezierCurveTo(13, -20, 12, -16, 9, -12.5); c.bezierCurveTo(4, -10, -3, -11, -6, -11.5); c.bezierCurveTo(-11, -11, -12, -16, -10, -19); c.fill();   // body and neck
+    c.strokeStyle = mane; c.lineWidth = 1.9; const wag = Math.sin(t * 3) * 1.3; c.beginPath(); c.moveTo(-10.5, -18); c.quadraticCurveTo(-15, -17, -14 + wag, -7); c.stroke(); c.beginPath(); c.moveTo(5, -21.5); c.quadraticCurveTo(9, -24, 11.2, -28.5); c.stroke();
+    c.save(); c.translate(13, -27); c.scale(Math.abs(turn) < .15 ? .15 : turn, 1); c.beginPath(); c.moveTo(-2, 1.5); c.lineTo(-1.6, -2); c.lineTo(-.8, -4.6); c.lineTo(.8, -2.2); c.quadraticCurveTo(4, -1.5, 8.6, 3); c.quadraticCurveTo(9.2, 5.4, 6.8, 5.4); c.quadraticCurveTo(3, 4, 1.5, 3.6); c.closePath(); c.fill();
+    c.fillStyle = dark.matches ? "#2a1608" : "#fff"; c.beginPath(); c.arc(2.4, .1, .65, 0, 7); c.fill(); c.restore();
+  } };
+}
+/* 1937, the first Goldfish tram: a goldfish swims a few rounds behind the year and leaves. */
+function goldfish(c, { w, h, x0, x1, y0, y1, side, text }) {
+  const right = side ? w - 62 : Math.min(text - 8, x1 + 10), top = side ? 14 : Math.max(8, y0 * .5), low = side ? y1 - 4 : Math.min(h - 8, y1 + (h - y1) * .5), cx = (x0 + 12 + right) / 2, cy = (top + low) / 2, A = right - cx, B = (low - top) / 2, rounds = 2, size = side ? .85 : Math.min(1, Math.max(.7, y0 / 28)), way = [], bubbles = [];
+  for (let x = -24; x < cx; x++) way.push([x, low]); for (let a = 0; a <= Math.PI * (1 + 2 * rounds); a += .02) way.push([cx + Math.sin(a) * A, cy + Math.cos(a) * B]); for (let x = cx; x > -34; x--) way.push([x, top]);
+  const far = [0]; for (let i = 1; i < way.length; i++) far.push(far[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1])); const all = far.at(-1), v = 62, swim = all / v; let i = 1, next = .8;
+  return { end: swim + 1.6, still: (cx + 24 + Math.PI * Math.hypot(A, B) / Math.SQRT2 * .97) / v, draw(t, dt) {
+    const d = Math.min(all, t * v); while (i < way.length - 1 && far[i] < d) i++; const [x, y] = way[i], b = way[Math.max(0, i - 6)], dx = x - b[0], dy = y - b[1], l = Math.hypot(dx, dy) || 1, face = dx / l, flip = Math.abs(face) < .25 ? (face < 0 ? -.25 : .25) : face, wag = Math.sin(t * 11);
+    if (t > next && t < swim) { next = t + .5 + Math.random() * .5; bubbles.push({ x: x + 13 * size * face, y: y - 2, r: 1.2 + Math.random() * 1.6, t: 0 }); }
+    c.strokeStyle = css("--tram"); c.lineWidth = 1; for (const o of bubbles) { o.t += dt; if (o.t > 1.5) continue; c.globalAlpha = .75 * (1 - o.t / 1.5); c.beginPath(); c.arc(o.x + Math.sin(o.t * 6) * 1.5, o.y - o.t * 17, o.r, 0, 7); c.stroke(); }
+    if (t >= swim) return; c.globalAlpha = 1; c.translate(x, y + Math.sin(t * 2.4) * 1.2); c.scale(size * flip, size); c.rotate(Math.atan2(dy, Math.abs(dx) + 4) * .5);
+    c.fillStyle = "#ffb52e"; c.beginPath(); c.moveTo(-8, 0); c.quadraticCurveTo(-13, -8 + wag, -19, -7 + wag * 2.4); c.quadraticCurveTo(-15.5, wag * 1.4, -19, 7 + wag * 2.4); c.quadraticCurveTo(-13, 7 + wag, -8, 0); c.fill(); c.beginPath(); c.moveTo(-5, -4.5); c.quadraticCurveTo(-3, -10.5, 4, -9.5); c.lineTo(5, -5); c.fill();
+    c.fillStyle = "#f47c14"; c.beginPath(); c.moveTo(13, .5); c.bezierCurveTo(10, -8, -3, -8.5, -10, 0); c.bezierCurveTo(-3, 8, 9, 8, 13, .5); c.fill(); c.fillStyle = "#ffb52e"; c.beginPath(); c.moveTo(3, 2); c.quadraticCurveTo(-4, 3, -5, 7 + wag * .8); c.quadraticCurveTo(1, 7, 3, 2); c.fill();
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(8, -1.8, 2, 0, 7); c.fill(); c.fillStyle = "#111"; c.beginPath(); c.arc(8.5, -1.8, 1.1, 0, 7); c.fill();
+  } };
+}
+/* 2006: the ring closes and the white MX3000 trains arrive. The two zeros are the tracks. */
+function metroRing(c, { y0, y1 }) {
+  const yr = $("#year"), range = document.createRange(), box = yr.parentElement.getBoundingClientRect();
+  range.setStart(yr.firstChild, 1); range.setEnd(yr.firstChild, 3);
+  const zeros = range.getBoundingClientRect(), width = zeros.width / 2, height = y1 - y0;
+  const k = height / 56, r = Math.min(width * .29, height * .23), straight = height - 8 * k - 2 * r;
+  const length = 2 * (Math.PI * r + straight), route = css("--metro");
+  const track = new Path2D();
+  track.moveTo(0, 0);
+  track.arc(0, r, r, -Math.PI / 2, 0);
+  track.arc(0, r + straight, r, 0, Math.PI);
+  track.arc(0, r, r, Math.PI, 1.5 * Math.PI);
+  track.closePath();
+  return { end: 6, still: 3.62, draw(t) {
+    c.globalAlpha = ease(within(t, 0, .3)) * (1 - ease(within(t, 5.3, 6)));
+    for (const direction of [-1, 1]) {
+      c.save();
+      c.translate(zeros.left - box.left + width * (1 + direction * .5), y0 + 4 * k);
+      if (direction < 0) { c.translate(0, height - 8 * k); c.scale(1, -1); }
+      const distance = (t - .18) * length / 2.5;
+      const stripe = (start, size, thickness, color) => {
+        c.lineWidth = thickness * k; c.strokeStyle = color;
+        c.setLineDash([size, length - size]); c.lineDashOffset = -start; c.stroke(track);
+      };
+      stripe(0, Math.min(length, Math.max(.01, distance)), 3.2, route);
+      for (let station = 0; station < 4; station++) {
+        const d = length * station / 4;
+        if (distance < d) break;
+        stripe(d, .01, 6.4, route); stripe(d, .01, 3.2, "#fff");
+      }
+      for (let car = 0; car < 3; car++) {
+        const d = distance - car * 11.5 * k;
+        if (d < 0) continue;
+        if (dark.matches) stripe(d - 5 * k, 5 * k, 7, "#273b49");
+        stripe(d - 5 * k, 5 * k, 5.5, "#f4f8fa");
+        stripe(d - 4 * k, 3 * k, 2, "#273b49");
+      }
+      c.restore();
+    }
+  } };
+}
+/* 1954: Letzie, an elephant from Cirkus Berny, met the Ekeberg tram on Grønlands torg. */
+function letzie(c, { w, h, x1, y1, side, text }) {
+  const left = side ? x1 + 3 : 0, right = side ? w - 45 : text + 4, floor = side ? y1 : h - .5;
+  const k = Math.max(.4, Math.min(side ? 1.1 : (floor - y1 - 1) / 28, (right - left) / 108));
+  const span = (right - left) / k, stop = span / 2 - 32, ink = css("--ink2");
+  const skin = dark.matches ? "#b6bfdb" : "#7c8caa", shade = dark.matches ? "#8191af" : "#526581";
+  return { end: 6.2, still: 3.1, draw(t) {
+    const arrive = 1 - ease(within(t, 0, 2.2)), lift = ease(within(t, 2.15, 2.9)) - ease(within(t, 3.7, 4.3));
+    const x = stop - (stop + 30) * arrive + (span + 20 - stop) * ease(within(t, 3.9, 6.2));
+    const tram = stop + 29 + (span - stop - 29) * (arrive + ease(within(t, 3.3, 5.5)));
+    c.beginPath(); c.rect(left, 0, right - left, floor + 1); c.clip();
+    c.translate(left, floor); c.scale(k, k);
+    const block = (x, y, width, height, radius) => {
+      c.beginPath();
+      if (c.roundRect) c.roundRect(x, y, width, height, radius); else c.rect(x, y, width, height);
+      c.fill();
+    };
+    // The silver and cream Ekeberg car brakes, then gives way.
+    c.save(); c.translate(tram, 0); c.fillStyle = ink;
+    for (const i of [6, 13, 40, 47]) { c.beginPath(); c.arc(i, -2, 2, 0, 7); c.fill(); }
+    c.lineWidth = 1.2; c.strokeStyle = ink;
+    c.beginPath(); c.moveTo(11,-15); c.lineTo(16,-21); c.lineTo(21,-15); c.stroke();
+    c.fillStyle = "#96a4af"; block(0, -16, 53, 13, 2);
+    c.fillStyle = "#f1f1ea"; c.fillRect(0,-14,53,8);
+    c.fillStyle = "#33424c";
+    for (let i = 0; i < 10; i++) c.fillRect(1 + 5.2 * i,-13,4, i === 1 || i === 8 ? 7 : 5);
+    c.fillStyle = "#ffcf57"; c.fillRect(0,-7,2,2); c.restore();
+
+    const step = x * .36, walk = Math.min(1, Math.abs(stop - x));
+    c.translate(x, 0);
+    for (const i of [-1, 1]) {
+      c.fillStyle = i < 0 ? shade : skin;
+      for (const j of [-1, 1]) {
+        const phase = step + j * 1.2 + i * Math.PI / 2;
+        block(j * 7 + i * 2 - 4 + 2.7 * Math.sin(phase) * walk, -11, 5, 11 - 2 * Math.max(0, Math.cos(phase)) * walk, 1);
+      }
+    }
+    c.translate(0, -.7 * Math.sin(step * 2) * walk);
+    const oval = (x,y,rx,ry,col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x,y,rx,ry,0,0,7); c.fill(); };
+    c.strokeStyle = shade; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-10,-19); c.quadraticCurveTo(-17,-18,-17 + Math.sin(t*5),-9); c.stroke();
+    oval(-2,-15,13,10,skin); oval(10,-17,9,9,skin);
+    c.strokeStyle = skin; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(16,-17); c.bezierCurveTo(19,-12,16,-5,22,-6); c.quadraticCurveTo(26,-7,24 + 3 * lift,-9 - 6 * lift); c.stroke();
+    c.save(); c.translate(5,-18); c.rotate(.24 + Math.sin(5*t)*.12);
+    oval(0,0,5.5,7.8,shade); oval(.4,0,3.8,6,"#e1a4a4"); c.restore();
+    oval(14,-18,1.3,1.3,"#15222b");
+  } };
 }
 function drawPanel() {
   $("#year").textContent = year; const era = N.eras.findLast(e => e.from <= year); $("#era-name").textContent = era.name; $("#era-text").textContent = era.text.replaceAll("T-bane", "T-\u2060bane");   // never split at the hyphen
