@@ -2,22 +2,22 @@
   color-scheme:light dark;
   --land:#f5f5f0; --field:#f5f0d6; --town:#e8d8bc; --block:#e4d5bb; --water:#a9cde1; --wood:#d5e5cb; --park:#c6ddb8; --road:#cdd0ca; --road2:#b5bbb8; --rail:#8d979a; --place:#4f5d64; --print:#68767e; --limit:#434c52;
   --panel:#ffffff; --ink:#15222b; --ink2:#50606a; --line:#d8dedf; --hover:#eef2f3; --accent:#15222b; --link:#1c6ddd;
-  --horse:#6b3a1a; --ks:#588200; --kks:#a8143c; --tram:#1c6ddd; --suburban:#f5b800; --hkb:#754a00; --eb:#111a20; --ak:#4a9a2a; --bb:#00828e; --metro:#cf2447; --train:#7b3fa3; --open:#00875a; --close:#ea4616; --close-ink:#c0380c; --cut:var(--close); --ghost:#8b979d; --glow:.32; --glow2:.28;
+  --horse:#6b3a1a; --ks:#588200; --kks:#a8143c; --tram:#1c6ddd; --suburban:#f5b800; --rim:#9a7000; --hkb:#9a4a1c; --eb:#111a20; --ak:#47a02d; --bb:#8a3fc4; --metro:#cf2447; --train:#7b3fa3; --open:#00875a; --close:#ea4616; --close-ink:#c0380c; --cut:var(--close); --ghost:#8b979d; --glow:.32; --glow2:.28;
   --num:"DIN Condensed","Bahnschrift SemiCondensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;
   --txt:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
 }
 /* Dark mode. The first two lines are the map: --land, --water, --block and --print are also what the old maps are recoloured to when they load (darken() in app.js), so changing them here is enough. */
 @media (prefers-color-scheme:dark){:root{
   --land:#1f1c18; --field:#28241a; --town:#3e3529; --block:#4e4231; --water:#21495a; --wood:#2c3324; --park:#344029; --road:#594f41; --road2:#63594a; --rail:#8d8271; --place:#d6cebf; --print:#766a58; --limit:#9a9489;   /* the light map by night: sand-coloured blocks, and streets and open land darker than them. The print is only a little lighter than the blocks, so the lines stand out */
-  --horse:#ffc084; --ks:#7cab20; --kks:#e24d6d; --tram:#428bf1; --suburban:#ffc61f; --hkb:#ad7130; --eb:#808080; --ak:#43922a; --bb:#068a96; --metro:#ee4456; --train:#a873d6;   /* the same hues as in the light version, bright enough for at least 3:1 on land and on blocks. Near-black has no dark counterpart, so Ekebergbanen is the neutral grey one */
+  --horse:#ffc084; --ks:#7cab20; --kks:#e24d6d; --tram:#428bf1; --suburban:#ffc61f; --rim:#ffc61f; --hkb:#c05a24; --eb:#f2f2f2; --ak:#53b33f; --bb:#a566e8; --metro:#ee4456; --train:#a873d6;   /* the same hues as in the light version, bright enough for at least 3:1 on land and on blocks. Near-black turns into near-white for Ekebergbanen. The edges of the light rail lines also differ in lightness, for colour-blind readers */
   --panel:#101010; --ink:#ededed; --ink2:#adadad; --line:#363636; --hover:#262626; --accent:#ededed; --link:#4a93f5;
-  --open:#1fa574; --close:#f4582b; --close-ink:#ff8560; --glow:.6; --glow2:.5;
+  --open:#1fa574; --close:#ff7a2e; --close-ink:#ff8560; --glow:.6; --glow2:.5;
 }
-#over,.pin{--open:#0a8a60; --close:#e04a1c; --ink2:#6c6c6c}   /* the numbered circles are the same in the list and on the map, with white numbers */
+#over,.pin{--open:#09825a; --ink2:#6c6c6c}   /* the numbered circles are the same in the list and on the map, with white numbers */
 .num:not(.joint){color:#111} .num.joint{--ink2:#8a8a8a; color:#111}
 #legend,#mapctl>div,#step,#down,.call,.card,#picked button,.folded #panel{box-shadow:0 0 0 1px var(--line),0 2px 10px rgb(0 0 0/.35)}   /* a shadow alone does not show on a dark map */
-#net .seg.suburban:where(:not(.all,.depot,.loop)){--w:7.4px;--e:2.3px}   /* yellow on dark looks wider than it is, so the edge gets a little more room */
 #tip{background:#262626; color:var(--ink); box-shadow:0 0 0 1px #484848,0 4px 16px rgb(0 0 0/.4)}}
+#over,.pin{--close:#d13c0d}   /* dark enough for the white numbers, in both modes */
 *{box-sizing:border-box;touch-action:manipulation}   /* no zoom on a double tap; two fingers still zoom. The map sets its own */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%} html,body{margin:0;height:100%}
 body{font:15px/1.5 var(--txt);color:var(--ink);background:var(--panel);-webkit-font-smoothing:antialiased}
@@ -132,13 +132,13 @@ a{color:var(--link)}
 .seg.live{display:inline}
 .seg.tram{--w:3.4px} .seg.tram .main{stroke:var(--tram)}
 .seg.ks .main{stroke:var(--ks)} .seg.kks .main{stroke:var(--kks)}
-.seg.suburban{--w:6.8px;--e:2px} .seg.suburban.all{--w:4.4px} .seg.hkb .main{stroke:var(--hkb)} .seg.eb .main{stroke:var(--eb)} .seg.bb .main{stroke:var(--bb)} .seg.suburban.kes .main{stroke:var(--tram)} .seg.all .main{stroke:var(--suburban)} .seg.ak .main{stroke:var(--ak)} .seg.os .main{stroke:var(--tram)}   /* yellow is light rail, the edge (--e on each side) is the company */
+.seg.suburban{--w:7.6px;--e:2.5px} .seg.suburban.all{--w:5.4px;--e:.9px} .seg.hkb .main{stroke:var(--hkb)} .seg.eb .main{stroke:var(--eb)} .seg.bb .main{stroke:var(--bb)} .seg.suburban.kes .main{stroke:var(--tram)} .seg.all .main{stroke:var(--rim)} .seg.ak .main{stroke:var(--ak)} .seg.os .main{stroke:var(--tram)}   /* the yellow stripe is light rail, the edge (--e on each side) is the company. From 1975 there is only one, and a thin dark yellow rim (--rim) keeps the line clear of the pale map */
 .seg.suburban .core{display:inline;stroke:var(--suburban);stroke-width:calc(var(--w) - 2*var(--e))}
 .seg.metro{--w:6px} .seg.metro .main{stroke:var(--metro)}
 .seg.metro .core{display:inline;stroke:var(--land);stroke-width:1.5px}
 .seg.live.depot{--w:1.8px} .seg.live.depot .core{display:none}
 .seg.live.loop{--w:2.3px} .seg.live.loop .core{display:none}
-.seg.suburban.depot .main,.seg.suburban.loop .main{stroke:var(--suburban)}   /* too thin for an edge */
+.seg.suburban.depot .main,.seg.suburban.loop .main{stroke:var(--rim)}   /* too thin for an edge */
 /* railways, only for testing: the classic railway symbol, in violet */
 #trains .rail{display:none} #trains .rail.live,#trains .rail.live .core{display:inline} #trains .main{stroke:var(--train);stroke-width:4.4px} #trains .case{stroke-width:7px} #trains .core{stroke:var(--land);stroke-width:1.9px;stroke-linecap:butt;stroke-dasharray:6px 6px}
 #trains .freight .main{stroke-width:3.2px} #trains .freight .core{stroke-width:1.3px} #trains .main.deep{stroke:color-mix(in srgb,var(--train) 55%,var(--land))}
@@ -162,14 +162,14 @@ a{color:var(--link)}
 #net.kind .seg:not(.kind) :is(.main,.core,.halo),#net.kind .strands:not(.kind),#net.kind #trains{opacity:.18} #net.kind.kind .seg.kind :is(.main,.core){opacity:1}
 /* one line picked: everything else steps back */
 #net.line>g>g:not(#route,#hint) :is(.main,.core){opacity:.2} #net.hint:not(.line)>g>g:not(#hint) :is(.main,.core){opacity:.4} .lines button.hint{background:var(--hover)} #net.line>g>g:not(#route) .halo{opacity:0;animation:none}
-:is(#route,#hint) .seg.tram{--w:5px} :is(#route,#hint) .seg.suburban{--w:7.8px} :is(#route,#hint) .seg.all{--w:5.4px} :is(#route,#hint) .seg.metro{--w:7px}
+:is(#route,#hint) .seg.tram{--w:5px} :is(#route,#hint) .seg.suburban{--w:8.6px} :is(#route,#hint) .seg.all{--w:6.4px} :is(#route,#hint) .seg.metro{--w:7px}
 /* the lines in their own colours, in the tab with the lines */
 .own{--c:var(--a);--t:var(--ta)} @media (prefers-color-scheme:dark){.own{--c:var(--b);--t:var(--tb)}} .num.own{background:var(--c);color:var(--t)}
 .strands .main{stroke:var(--c)} .strands .case{stroke-width:calc(var(--w) + 2.6px)} #net.focus .strands{opacity:.3}
 .seg.live.plain{--w:1.6px} .seg.live.plain .main{stroke:var(--ink2);opacity:.6} .seg.live.plain .core,.seg.live.covered :is(.main,.case),#net .seg.aside,#app[data-tab=lines] #net :is(.seg.gone,.seg.ghost,.halo){display:none}
 #net.line>g>g:not(#route) :is(.main,.core).on{opacity:1} .strands .main.on{stroke-width:calc(var(--w) + 1.2px)} .strands .case.on{stroke-width:calc(var(--w) + 4px)}
 #legend .badges{display:flex;flex-wrap:wrap;gap:4px;max-width:180px;margin:3px 0 1px} #legend .num{height:17px;min-width:22px;padding:0 3px;font-size:11px} .hue{margin-top:14px} @media (max-width:369px){#legend .badges{max-width:110px}}
-#totals.own-metro{--metro:var(--ink2)} #totals.own-tram{--tram:var(--ink2);--suburban:var(--ink2)}   /* phones show the kilometres in this tab too */
+#totals.own-metro{--metro:var(--ink2)} #totals.own-metro [style*="--metro"]{stroke-width:3.4!important} #totals.own-metro [style*="--metro"]+path{display:none} #totals.own-tram{--tram:var(--ink2);--suburban:var(--ink2)}   /* phones show the kilometres in this tab too */
 #picked{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:2;max-width:calc(100% - 130px)} #picked:empty{display:none}
 #picked button{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:8px;background:var(--panel);color:var(--ink);font-size:14px;font-weight:600;line-height:1.3;text-align:left;box-shadow:0 1px 5px rgb(10 25 35/.22)} #picked button:hover{background:var(--hover)} #picked .x{font-size:20px;line-height:1;color:var(--ink2);font-weight:400}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -186,6 +186,7 @@ a{color:var(--link)}
 #legend small{display:block;max-width:190px;font-size:11px;line-height:14px;color:var(--ink2)}
 @media (min-width:821px) and (max-height:760px){.folded #legend small{display:none}}   /* low windows: only the names */
 #step,#down,#cards{display:none}
+@media (min-width:821px){#time #step{display:flex;gap:6px;margin:5px 0 0 -8px;align-self:start;box-shadow:none} #time #step button{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px} #time #step button:hover:not(:disabled){background:var(--hover)} #time #step :disabled{cursor:default} #time #step svg{width:18px;height:18px} #time #step :disabled svg{opacity:.3}}
 #credit{position:absolute;right:8px;bottom:5px;max-width:calc(100% - 262px);text-align:right;font-size:11px;color:var(--ink2);background:color-mix(in srgb,var(--panel) 75%,transparent);border-radius:5px;padding:1px 6px} #credit a{color:inherit}
 #tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--panel);border-radius:7px;padding:7px 11px;font-size:13px;line-height:1.4;max-width:270px;z-index:5} #tip b{display:block}
 
@@ -244,7 +245,7 @@ a{color:var(--link)}
   #fold,#mapctl,#bg,#peek{display:none} #credit{left:8px;right:auto;text-align:left;max-width:none;font-size:10px}
   #panel section{order:4;overflow:visible} #panel>:is(#totals,#more,#key,#changes-title,#changes,#quiet,#loops){order:4;margin-inline:22px} #changes-title{margin-top:18px} #loops{margin-bottom:22px} #view-lines{margin-top:14px;padding-bottom:28px!important;border-top:1px solid var(--line)} #view-lines h2:first-child{margin-top:16px}
   /* the timeline hides that the page goes on, so an arrow says it */
-  .seg.suburban{--w:6.2px;--e:1.8px}   /* tight bends run together if it is wider */
+  .seg.suburban{--w:6.6px;--e:2.1px}   /* tight bends run together if it is wider */
   #step{position:absolute;right:12px;bottom:12px;z-index:2;display:flex;gap:1px;background:var(--line);border-radius:8px;box-shadow:0 1px 5px rgb(10 25 35/.3);overflow:hidden} #step button{width:48px;height:48px;display:grid;place-items:center;background:var(--panel);color:var(--ink);-webkit-tap-highlight-color:transparent} #step button:active{background:var(--hover)} #step button:disabled{background:var(--panel)} #step :disabled svg{opacity:.3}
   #app[data-tab=lines] #down{position:absolute;right:117px;bottom:12px;z-index:2;width:48px;height:48px;display:grid;place-items:center;border-radius:8px;background:var(--panel);color:var(--ink);box-shadow:0 1px 5px rgb(10 25 35/.3)} #down svg{animation:nudge 1.4s ease-in-out 1s 3} @keyframes nudge{50%{transform:translateY(4px)}}
   #panel>.lang{order:4;margin:18px 22px 0;font-size:15px} #app:not([data-tab=about])>#panel>.lang{display:none}

@@ -521,7 +521,7 @@ function drawRoute() {
   const cut = line.r.c || 0, ends = [...end([out[0]], out[0].p[0], cut & 1 ? "" : line.a), ...(line.a === line.b && !cut ? [] : end([out.at(-1)], out.at(-1).p.at(-1), cut & 2 ? "" : line.b)), ...(line.r.d || []).map(([k, m]) => ({ p: part([k, m, m + 1]).p[0], n: "", s: { len: 0 } }))]; marks = { arrows: [], pins: open === "lines" ? pinsOn(routeParts()) : [], swaps: [], ends };
 }
 /* ---------- the lines in their own colours ---------- */
-/* In the tab with the lines the map is like the official ones: each line in its own colour, side by side where they share a track. Metro lines are thicker, and without the white stripe, which would make the colours pale. N.colours has the colours by period, and N.strands which lines ran and how far each lies to the right of its track, in half strands of metro and half strands of tram (tools/strands.py). Before the first map with colours, and in the other tabs, nothing of this shows. */
+/* In the tab with the lines the map is like the official ones: each line in its own colour, side by side where they share a track. Metro lines are as thick as the trams, and without the white stripe, which would make the colours pale. N.colours has the colours by period, and N.strands which lines ran and how far each lies to the right of its track, in half strands of metro and half strands of tram (tools/strands.py). Before the first map with colours, and in the other tabs, nothing of this shows. */
 const coloursOf = m => N.colours[m === "metro" ? "metro" : "tram"].findLast(q => q[0] <= year)?.[1], dressed = m => open === "lines" && !!coloursOf(m);
 const hues = c => `--a:${c[0]};--b:${c[1]}`, badgeHues = c => `--a:${c[2]};--b:${c[3]};--ta:${c[4]};--tb:${c[5]}`;   // the line on the map, and its badge: [light, dark] and the number on it (badge() in tools/strands.py)
 const badge = (n, m, plain) => { const c = coloursOf(m)?.[n]; return el("span", { className: "num " + (c ? "own" : plain), style: c ? badgeHues(c) : "", textContent: n || "·" }); };
@@ -596,10 +596,10 @@ function strand(run, k, wide) {
   }
   return d + `L${f(out.at(-1)[0])} ${f(out.at(-1)[1])}`;
 }
-/* Widths are in pixels, so the lines are laid out anew for each scale. While the map zooms, small changes wait, and longer on slow computers. */
+/* Metro and trams are equally thick. In the years when only the metro has colours for its lines, the trams keep the 3.4 pixels of style.css, and the metro follows them. Widths are in pixels, so the lines are laid out anew for each scale. While the map zooms, small changes wait, and longer on slow computers. */
 function fitStrands(moving) {
   if (!worn) return; const s = view.s, r = wornAt ? s / wornAt : 9, slack = !moving ? 1.0001 : wearTime > 9 ? 1.2 : 1.03; if (r < slack && r > 1 / slack) return; const t0 = performance.now(), k = 1 / s, z = Math.log2(s / .045);
-  const wm = Math.max(3.7, Math.min(6.4, 4.3 + .8 * z)), wt = Math.max(2.2, Math.min(4.4, 2.8 + .57 * z)), gap = Math.max(.5, Math.min(1.1, .6 + .15 * z)), pm = (wm + gap) * k / 2, pt = (wt + gap) * k / 2, tol = .45 * k;
+  const wt = Math.max(2.2, Math.min(4.4, 2.8 + .57 * z)), wm = dressed("tram") ? wt : Math.max(3.4, wt), gap = Math.max(.5, Math.min(1.1, .6 + .15 * z)), pm = (wm + gap) * k / 2, pt = (wt + gap) * k / 2, tol = .45 * k;
   strandsM.style.setProperty("--w", wm + "px"); strandsT.style.setProperty("--w", wt + "px"); chosen.style.setProperty("--w", (line?.m === "metro" ? wm : wt) + "px");
   for (const w of worn) { for (const run of w.runs) for (const b of run) b.sparse = sparse(b.p, tol); w.at = []; const d = w.runs.map(run => { strand.last = null; const q = strand(run, k, b => b.m * pm + b.t * pt); if (strand.last) w.at.push(strand.last); return q; }).join(""); for (const e of w.g) e.setAttribute("d", d); }
   wornAt = s; wearTime = performance.now() - t0;
@@ -612,7 +612,7 @@ function onLine(p) {
 }
 /* A row in the legend with the numbers of the lines in their colours. */
 function ownRow(m) {
-  const metro = m === "metro", l = listFor(metro); if (!l || !at(year)[metro ? "metro" : "tram"]) return null; const s = swatch(""), add = w => s.append(sv("path", { d: "M2 6H32", style: `stroke:var(${w[0]});stroke-width:${w[1]};stroke-linecap:round` })); add(["--ink2", metro ? 5.4 : 3]); if (metro) add(["--panel", 1.4]);
+  const metro = m === "metro", l = listFor(metro); if (!l || !at(year)[metro ? "metro" : "tram"]) return null; const s = swatch(""); s.append(sv("path", { d: "M2 6H32", style: "stroke:var(--ink2);stroke-width:3;stroke-linecap:round" }));
   return el("div", { className: "row told" }, s, el("span", { textContent: T.legend[m] }, el("span", { className: "badges" }, ...l.l.filter(x => (x[1] === "metro") === metro).map(x => badge(x[0], x[1], x[1])))), el("b", { textContent: km(at(year)[m]) + " km" }));
 }
 const lineName = l => [l.n && (/\d/.test(l.n) ? T.line(l.n) : l.n), `${word(l.a)} – ${word(l.b)}`].filter(Boolean).join(" ");
@@ -744,7 +744,7 @@ function layoutCallouts() {
 /* ---------- panel ---------- */
 const COLOR = { horse: "--horse", ks: "--ks", kes: "--tram", kks: "--kks" }, EDGE = { hkb: "--hkb", kes: "--tram", eb: "--eb", ak: "--ak", bb: "--bb", os: "--tram", all: "--suburban" };   // light rail is yellow, with the colour of the company round it
 const swatch = (m, rail) => { const s = sv("svg", { width: 34, height: 12, viewBox: "0 0 34 12" }), l = (c, w, d) => s.append(sv("path", { d: "M2 6H32", style: `stroke:var(${c});stroke-width:${w};${d ? `stroke-dasharray:${d}` : "stroke-linecap:round"}` }));
-  if (m === "tram") l("--tram", 3.4); if (m === "depot") l("--ink2", 1.8); if (rail && m === "all") { l("--suburban", 4.4); return s; } if (rail) { l(EDGE[m], 7.4); l("--suburban", 3); return s; } if (m === "metro") { l("--metro", 6); l("--panel", 1.5); }
+  if (m === "tram") l("--tram", 3.4); if (m === "depot") l("--ink2", 1.8); if (rail && m === "all") { l("--rim", 5.4); l("--suburban", 3.6); return s; } if (rail) { l(EDGE[m], 7.6); l("--suburban", 2.6); return s; } if (m === "metro") { l("--metro", 6); l("--panel", 1.5); }
   if (m === "train") { l("--train", 5); l("--panel", 2, "5 5"); }
   if (m === "limit") l("--limit", 1.6, "7 4.5");
   if (m === "horse") l("--horse", 3.4, "7 4"); else if (COLOR[m]) l(COLOR[m], 3.4); if (m === "gone") l("--close", 3.4, "7 5"); if (m === "ghost") s.append(sv("path", { d: "M2 6H32", style: "stroke:var(--ghost);stroke-width:2;stroke-dasharray:.1 4.4;stroke-linecap:round" })); if (m === "susp") s.append(sv("path", { d: "M3 6H32", style: "stroke:var(--ink2);stroke-width:3;stroke-dasharray:.1 6;stroke-linecap:round" }));
@@ -767,7 +767,8 @@ function fold(on, save) {
   $("#app").classList.toggle("folded", on); const b = $("#fold"), text = on ? T.unfold : T.fold; b.setAttribute("aria-expanded", !on); b.setAttribute("aria-label", text); b.title = text;
   placeLegend(); if (eggs[year]) celebrate(); if (save) try { localStorage.setItem("folded", on ? 1 : 0); } catch { /* storage switched off */ }
 }
-$("#prev").onclick = () => go(year - 1); $("#next").onclick = () => go(year + 1);   // phones: one year at a time, where the thumb is
+$("#prev").onclick = () => go(year - 1); $("#next").onclick = () => go(year + 1);   // one year at a time
+function placeStep() { $(narrow.matches ? "#map" : "#time").append($("#step")); } placeStep();   // on the map where the thumb is on phones, at the end of the timeline on wide screens, where a year is only a few pixels
 $("#down").onclick = () => scrollTo({ top: map.offsetTop + map.offsetHeight, behavior: calm.matches ? "auto" : "smooth" });   // phones: past the map, to the text
 $("#fold").onclick = () => fold(!folded(), true);
 /* Small surprises by the year in the panel, drawn on a canvas behind it. They stop by themselves, wait until the slider rests, and are a still picture for those who want less motion.
@@ -1136,8 +1137,10 @@ function fillTab() {
   if (open === "all") { buildAll(); trains?.all(); } if (open === "about") buildAbout();
 }
 const TABS = ["year", "lines", "cars", "all", "about"];
+/* The list of all changes opens at the year shown, or at the last year before it with changes. The first year opens at the top, with the introduction. */
+const yearRow = () => { const h = [...document.querySelectorAll("#view-all h3")], i = h.findLastIndex(x => +x.textContent <= year); return i > 0 ? h[i] : null; };
 let aboutAt = 0, picked = null;   // phones: how far down "Om" was read, and the change that was last picked in the list, with its height in the window
-function tab(id) { hideTip(); const again = id === open, wasLines = open === "lines"; if (narrow.matches && open === "about") aboutAt = scrollY; open = id; if (id === "lines" && sticky) { sticky = before = null; for (const x of document.querySelectorAll(".ev.on")) x.classList.remove("on"); setFocus(null); } fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; if (id === "year") deal(); if (narrow.matches && follow && (id === "lines") !== wasLines) requestAnimationFrame(() => { if (follow) followNetwork(); }); if ((id === "lines") !== wasLines) { drawNetwork(); drawLegend(); paint(); layoutCallouts(); } else if (!again && !narrow.matches) layoutCallouts();  if (narrow.matches) { const back = !again && (id === "about" ? aboutAt : id === "all" && picked?.y === year ? picked.from.getBoundingClientRect().top + scrollY - picked.top : 0); scrollTo(0, back || 0); } }   // these two are about all years: phones hide the map and the timeline
+function tab(id) { hideTip(); const again = id === open, wasLines = open === "lines"; if (narrow.matches && open === "about") aboutAt = scrollY; open = id; if (id === "lines" && sticky) { sticky = before = null; for (const x of document.querySelectorAll(".ev.on")) x.classList.remove("on"); setFocus(null); } fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; if (id === "year") deal(); if (narrow.matches && follow && (id === "lines") !== wasLines) requestAnimationFrame(() => { if (follow) followNetwork(); }); if ((id === "lines") !== wasLines) { drawNetwork(); drawLegend(); paint(); layoutCallouts(); } else if (!again && !narrow.matches) layoutCallouts();  if (narrow.matches) { const back = !again && (id === "about" ? aboutAt : id === "all" && picked?.y === year ? picked.from.getBoundingClientRect().top + scrollY - picked.top : id === "all" && yearRow() ? yearRow().getBoundingClientRect().top + scrollY - 14 : 0); scrollTo(0, back || 0); } else if (id === "all") { const v = $("#view-all"), h = again ? null : yearRow(); v.scrollTop = h ? v.scrollTop + h.getBoundingClientRect().top - v.getBoundingClientRect().top - 14 : 0; } }   // these two are about all years: phones hide the map and the timeline
 for (const k of TABS) $("#tab-" + k).onclick = () => tab(k);
 $(".tabs").onkeydown = e => { const o = TABS, i = o.findIndex(k => $("#tab-" + k) === document.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (i < 0 || !n) return; const k = o[(i + n + o.length) % o.length]; tab(k); $("#tab-" + k).focus(); e.stopPropagation(); };
 /* Two groups: what the lines are, and what happened to them. */
@@ -1145,7 +1148,7 @@ function drawLegend() {
   const st = segs.map(s => stateAt(s, year)), L = T.legend, co = companies(year, "tram"), rail = companies(year, "suburban"), running = f => st.some(t => t.live && !t.susp && f(t));
   showKind(); const lit = (q, m, rail) => m === "tram" || m === "metro" ? lights(q, m) : m === "horse" || COLOR[m] || rail ? lights(q, rail ? "suburban" : "tram", m) : q;
   const row = (m, text, show, small, rail, m2) => show && lit(el("div", { className: m2 || m === "train" ? "row told" : "row" }, swatch(m, rail), el("span", { textContent: text }, small ? el("small", { textContent: small }) : null), m2 ? el("b", { textContent: km(m2) + " km" }) : ""), m, rail), now = at(year);   // the kilometres are only seen in the card
-  const lines = [...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], c === "horse" && co.ks ? "" : T.company[c][1], false, co[c])), dressed("tram") ? ownRow("tram") : row("tram", L.tram, running(t => t.mode === "tram" && !t.horse && !t.co), "", false, now.tram), ...(dressed("tram") ? [] : Object.keys(EDGE)).map(c => row(c, T.company[c][0], rail[c], ["kes", "os"].includes(c) ? L.suburban : "", true, rail[c])), dressed("metro") ? ownRow("metro") : row("metro", L.metro, running(t => t.mode === "metro"), "", false, now.metro), row("train", L.train, trains?.any()), row("depot", L.depot, open !== "lines" && segs.some((s, i) => (s.depot && s.depot !== 3 && st[i].live) || st[i].yard)), row("limit", L.limit, true)];
+  const lines = [...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], c === "horse" && co.ks ? "" : T.company[c][1], false, co[c])), dressed("tram") ? ownRow("tram") : row("tram", L.tram, running(t => t.mode === "tram" && !t.horse && !t.co), "", false, now.tram), ...(dressed("tram") ? [] : Object.keys(EDGE)).map(c => row(c, T.company[c][0], rail[c], c === "all" ? "" : L.suburban, true, rail[c])), dressed("metro") ? ownRow("metro") : row("metro", L.metro, running(t => t.mode === "metro"), "", false, now.metro), row("train", L.train, trains?.any()), row("depot", L.depot, open !== "lines" && segs.some((s, i) => (s.depot && s.depot !== 3 && st[i].live) || st[i].yard)), row("limit", L.limit, true)];
   const changes = [row("new", L.new, st.some(t => t.isNew && t.live || t.conv || t.elec || t.back) || trains?.has("isNew")), row("way", L.way, oneWayNew(year).length), row("stopped", L.stopped, st.some(t => t.stopped) || trains?.has("stopped")), row("gone", L.gone, st.some(t => t.gone) || trains?.has("gone")), row("susp", L.susp, st.some(t => t.susp && !t.yard) || trains?.has("susp")), row("ghost", L.ghost, st.some(t => t.past))];
   $("#legend").replaceChildren(...[lines, open === "lines" ? dressed("metro") ? [] : [changes[4]] : changes].map(g => g.filter(Boolean)).filter(g => g.length).map(g => el("div", { className: "grp" }, ...g)));
 }
@@ -1267,7 +1270,7 @@ range.oninput = () => slide(+range.value);
 const timeline = $("#time"); let finger = null;
 const toFinger = e => { const r = track.getBoundingClientRect(); slide(Y0 + (e.clientX - r.left - THUMB / 2) / (r.width - THUMB) * (Y1 - Y0)); };
 timeline.addEventListener("pointerdown", e => {
-  if (finger !== null || e.button || getComputedStyle(range).pointerEvents !== "none" || e.clientX < track.getBoundingClientRect().left - 24) return;   // on wide screens the colour key is to the left of the line
+  if (finger !== null || e.button || getComputedStyle(range).pointerEvents !== "none" || e.target.closest("#step") || e.clientX < track.getBoundingClientRect().left - 24) return;   // on wide screens the colour key is to the left of the line, and the buttons to the right
   finger = e.pointerId; timeline.setPointerCapture(finger); toFinger(e);
 });
 timeline.addEventListener("pointermove", e => { if (e.pointerId === finger) toFinger(e); });
@@ -1321,7 +1324,7 @@ new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (
 new ResizeObserver(drawBars).observe(track);
 try { fold(localStorage.getItem("folded") === "1"); showNotes(localStorage.getItem("notes") !== "0"); } catch { fold(false); showNotes(true); }
 readColors(); W = map.clientWidth; H = map.clientHeight;
-const arrange = () => { placeLegend();
+const arrange = () => { placeLegend(); placeStep();
   /* On phones "Året" is only the map and the timeline: figures and legend go to "Linjer", the changes of the year to the cards on the map. "Endringer" is the list of all years. */
   $("#tab-year").textContent = narrow.matches ? T.tabMap : T.tabYear;   // on phones this tab is only the map
   if (narrow.matches) { $("#view-lines").before($("#totals")); $("#view-lines").after($("#more"), $("#key")); $("#view-all").before($("#changes-title"), $("#changes"), $("#quiet"), $("#loops")); $("#view-about").before($(".lang")); }
