@@ -204,7 +204,7 @@ function placeBase(moving) {
   const d = dprNow(), k = view.s / pic.s, r = q => Math.round(q * d) / d;
   canvas.style.transform = `translate(${r((pic.x - view.x) * view.s)}px,${r((pic.y - view.y) * view.s)}px)${k === 1 ? "" : ` scale(${k})`}`;
 }
-const [tintSheet, drySheet] = [0, 1].map(() => document.createElement("canvas"));
+const [tintSheet, drySheet, frameSheet] = [0, 1, 2].map(() => document.createElement("canvas"));
 /* The city limits of the year: a grey striped line, over the old maps and under the lines and names. The colour of the land comes first, so the print of an old map does not hide it. All stretches go in one path, or the band would be darker where two meet. */
 let limitPath = {};
 function drawLimits(z) {
@@ -214,6 +214,14 @@ function drawLimits(z) {
 }
 /* Before 1970 the yellow fields lie under the old maps, and that takes a little blue out of the water there. The drawn sea around the maps gets the same colour, or the edge of a map shows as a line across the fjord. */
 const besideField = () => { const a = rgb2(C.water), b = rgb2(C.field); return `rgb(${a.map((v, i) => Math[dark.matches ? "max" : "min"](v, b[i])).join()})`; }, rgb2 = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+/* The old maps lie like paper on a pale map: what is around them loses most of its colour, and all the sheets of the year share one white border with a shadow. The border is made from their outline, so it also fits sheets that are not square. */
+function drawTable() {
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); for (const [how, c, a] of [["saturation", "#808080", .5], ["source-over", dark.matches ? "#15181b" : "#eceae3", .68]]) { ctx.globalCompositeOperation = how; ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fillRect(0, 0, canvas.width, canvas.height); } ctx.restore();
+}
+function drawFrame(old, flat, dpr) {
+  const n = 5 * dpr, paper = flat(frameSheet, g => { for (let i = 0; i < 16; i++) g.drawImage(old, Math.round(n * Math.cos(i * Math.PI / 8)), Math.round(n * Math.sin(i * Math.PI / 8))); g.globalCompositeOperation = "source-in"; g.fillStyle = dark.matches ? "#4a5157" : "#fdfcf8"; g.fillRect(0, 0, old.width, old.height); });
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.shadowColor = `rgb(20 25 30/${dark.matches ? .7 : .38})`; ctx.shadowBlur = 20 * dpr; ctx.shadowOffsetY = 6 * dpr; ctx.drawImage(paper, 0, 0); ctx.restore();
+}
 function drawBase(v) {
   const dpr = slow ? Math.min(1.5, dprNow()) : dprNow(), s = v.s, z = v.z, px = 1 / z, e = EDGE_PX(), w = W + 2 * e, h = H + 2 * e;
   sizeTo(canvas, Math.round(w * dpr), Math.round(h * dpr)); canvas.style.cssText = `left:${-e}px;top:${-e}px;width:${w}px;height:${h}px`;
@@ -234,10 +242,11 @@ function drawBase(v) {
   }
   line("rail", C.rail, .8); if (out) line("railO", C.rail, .8);
   const fade = fadeAt(z), layers = fade > 0 ? [...readyWest(v), ...readyLayers()] : []; const put = (to, alpha) => { layers.forEach((m, i) => drawSheet(to, m, v, alpha, layers[i + 1], dpr)); to.globalAlpha = 1; };
+  if (over) drawTable();
   if (!over) put(ctx, fade); else if (layers.length) {   // the sheets are put together first, so a lower one does not shine through
     const old = flat(tintSheet, g => { g.setTransform(ctx.getTransform()); put(g, 1); }), g = dry.getContext("2d"), lay = how => { g.globalCompositeOperation = how; g.drawImage(old, 0, 0); };
     for (let i = 0; i < 4; i++) lay(dark.matches ? "lighten" : "darken");   // for each point the darker of map and basic colour is kept (the lighter in dark mode): colour shows where the old map is blank. Four times, so the soft edge of a sheet gets its full colour too
-    lay("destination-in"); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = fade; ctx.drawImage(dry, 0, 0); ctx.restore();   // today's water and the drawn railways go away where there is a sheet: shoreline, rivers and railways are the old map's own
+    lay("destination-in"); drawFrame(old, flat, dpr); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = fade; ctx.drawImage(dry, 0, 0); ctx.restore();   // today's water and the drawn railways go away where there is a sheet: shoreline, rivers and railways are the old map's own
   }
   drawLimits(z);
 }
