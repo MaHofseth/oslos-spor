@@ -49,7 +49,6 @@ const perYear = []; for (let y = Y0; y <= Y1; y++) {
   perYear.push(r);
 }
 const at = y => perYear[y - Y0];
-const changeYears = perYear.filter(r => r.up || r.down || (eventsBy[r.y] || []).some(e => e.segs.length || e.imp >= 2)).map(r => r.y);
 const km = m => { const k = m / 1000; return k === 0 ? "0" : k < 10 ? k.toFixed(1).replace(".", T.decimal) : Math.round(k).toString(); };
 
 /* ---------- view ---------- */
@@ -974,7 +973,7 @@ function drawPanel() {
   }
   tot.append(el("div", { className: "tot sum" }, el("span", { textContent: T.route }), el("b", { textContent: km(r.tram + r.suburban + r.metro) + " km" })));
   drawLoops(); drawFacts(); fillTab();
-  const list = pinned(year), ol = $("#changes"), q = $("#quiet"); ol.replaceChildren(); q.replaceChildren(); const facts = N.notes.filter(n => n.from <= year && year <= n.to); q.hidden = list.length > 0 && !facts.length; $("#changes-title").textContent = list.length ? T.changed(year) : T.unchanged(year);
+  const list = pinned(year), ol = $("#changes"), q = $("#quiet"); ol.replaceChildren(); q.replaceChildren(); const facts = N.notes.filter(n => n.from <= year && year <= n.to); q.hidden = !facts.length; $("#changes-title").textContent = list.length ? T.changed(year) : T.unchanged(year);
   const rows = drawPanel.rows = (list, ol) => { for (const e of list) {
     const phone = narrow.matches, text = el("p", { textContent: e.text }), body = el("span", {}, el("span", { className: "t", textContent: e.title }), el("div", { className: "d", textContent: [VERB[e.type] || T.event, phone ? fmtDate(e.date).replace(/ ?\d{4}$/, "") : fmtDate(e.date)].filter(Boolean).join(" · ") }), phone ? null : text);
     const pin = el("span", { className: "pin " + (e.n ? e.kind || "" : "n"), textContent: e.n || "·" }), row = el(e.n || phone ? "button" : "div", { className: "ev" }, pin, body), src = e.src.length ? el("div", { className: "src" }, T.cites, ...e.src.flatMap(([n, u]) => [el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(n) }), " "])) : null, photo = photoButton(e.id, e.title), snap = photo ? el("div", { className: "snap" }, photo) : null;
@@ -986,7 +985,6 @@ function drawPanel() {
     ol.append(el("li", {}, row, snap, src));
   } }; rows(list, ol); trains?.panel();
   if (list.length && facts.length) q.append(el("h2", { textContent: T.also(year) })); for (const n of facts) q.append(el("div", { className: "note" }, el("strong", { textContent: n.title }), n.from < n.to ? el("div", { className: "d", textContent: `${n.from}–${n.to}` }) : "", el("p", { textContent: n.text }), (n.photo && photoButton(n.photo, n.title)) || "", el("div", { className: "src" }, T.cites, ...n.src.flatMap(([t, u]) => [el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(t) }), " "]))));   // what else went on: not a change, so no number and no mark on the map
-  if (!list.length) { const p = changeYears.findLast(y => y < year), n = changeYears.find(y => y > year); q.append(el("p", { textContent: T.quiet })); if (p) q.append(el("button", { textContent: `← ${p}`, onclick: () => go(p) })); if (n) q.append(el("button", { textContent: `${n} →`, onclick: () => go(n) })); }
 }
 function drawFacts() {
   const f = $("#facts"), num = v => v >= 1e6 ? T.million((v / 1e6).toFixed(v < 1e7 ? 1 : 0).replace(".", T.decimal)) : v.toLocaleString(T.locale); f.replaceChildren(); const pop = N.stats.pop[year]; const box = $("#pop"), asOf = N.stats.popAt?.[year], when = asOf ? T.popAt(fmtDate(asOf).replace(/(\p{L}{3})\p{L}* \d{4}$/u, "$1")) : ""; box.hidden = !pop; if (pop) { $("#pop b").textContent = num(pop); $("#pop span").textContent = T.people; $("#pop small").textContent = when; }
