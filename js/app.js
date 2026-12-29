@@ -275,12 +275,24 @@ const scrap = document.createElement("canvas"), fileOf = (name, k, x, y) => `map
    Ease back the rest of the print gradually in dark mode. It includes paths
    and parts of names as well as the bright outlines of dark city streets. */
 function colourIn(im, name, level) {
-  const at = SHARP[name][1].indexOf("n") + 1, names = dark.matches && at > 0 && im.height > at * SIDE;
-  const ink = names ? [1, .9, .8, .65][level] : 1;
+  const at = SHARP[name][1].indexOf("n") + 1, hasText = at > 0 && im.height > at * SIDE;
+  const names = dark.matches && hasText;
+  // On the 1971 sheet the last strip contains typeset glyphs only, in both palettes.
+  const oslo = dark.matches && name === "1966";
+  const ink = oslo ? [.7, .73, .76, .65][level] : names ? [1, .9, .8, .65][level] : 1;
   const to = document.createElement("canvas"), g = to.getContext("2d"), p = scrap.getContext("2d"), n = SIDE; to.width = to.height = n; sizeTo(scrap, n, n); g.fillStyle = C.land; g.fillRect(0, 0, n, n);
-  [...SHARP[name][1]].forEach((k, i) => { if (k === "n") return; const own = k === "i" && names; p.globalCompositeOperation = "copy"; p.globalAlpha = own ? ink : 1; p.drawImage(im, 0, (i + 1) * n, n, n, 0, 0, n, n);
-    if (own) { p.globalCompositeOperation = "lighter"; p.globalAlpha = 1 - ink; p.drawImage(im, 0, at * n, n, n, 0, 0, n, n); }
+  [...SHARP[name][1]].forEach((k, i) => { if (k === "n") return; const own = k === "i" && (names || oslo); p.globalCompositeOperation = "copy"; p.globalAlpha = own ? ink : 1; p.drawImage(im, 0, (i + 1) * n, n, n, 0, 0, n, n);
+    if (own && !oslo) { p.globalCompositeOperation = "lighter"; p.globalAlpha = 1 - ink; p.drawImage(im, 0, at * n, n, n, 0, 0, n, n); }
     p.globalAlpha = 1; p.globalCompositeOperation = "source-in"; p.fillStyle = C[LAYERS[k]]; p.fillRect(0, 0, n, n); g.globalAlpha = k === "s" ? SOLID : k === "t" ? UNDER70 : 1; g.drawImage(scrap, 0, 0); });
+  if (name === "1966" && hasText) {
+    p.globalCompositeOperation = "copy";
+    p.drawImage(im, 0, at * n, n, n, 0, 0, n, n);
+    p.globalCompositeOperation = "source-in";
+    p.fillStyle = C.place;
+    p.fillRect(0, 0, n, n);
+    g.globalAlpha = dark.matches ? [.77, .72, .63, .54][level] : .95;
+    g.drawImage(scrap, 0, 0);
+  }
   g.globalAlpha = 1; g.globalCompositeOperation = "destination-in"; g.drawImage(im, 0, 0, n, n, 0, 0, n, n); return to;
 }
 const breathe = () => new Promise(ok => setTimeout(ok));
