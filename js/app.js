@@ -122,18 +122,37 @@ function fetchSheet(name) {
   q.src = `maps/${name}.webp${I18N.v}`; (SHARP[name] ? wholeSheet(q, name) : q.decode ? q.decode() : darken(q, name)).then(() => { if (sheets[name] !== q) return; q.ok = true; repaint(); }, () => { if (sheets[name] !== q) return; q.bad = true; repaint(); setTimeout(() => { if (sheets[name] === q) delete sheets[name]; }, 5000); }); return q;   // decoded in the background, so the map never stops for it
 }
 /* While someone drags along the timeline, maps they only pass are not fetched, and the last picture stays until the next map is ready. */
-const REST = 90, HOLD = 1500; let turned = -1e4, turnedTo = null;   // when the year last came to another map, and which
-function noteMap() { const m = scanOf(year); if (m === turnedTo) return; if (turnedTo) { turned = performance.now(); setTimeout(repaint, REST + 10); setTimeout(repaint, HOLD + 10); } turnedTo = m; }
-const sheet = name => { const q = sheets[name]; if (q?.ok) { q.used = performance.now(); return q; } if (!q?.src && performance.now() - turned >= REST) fetchSheet(name); return null; };
-const mapOnItsWay = () => fadeAt(view.s) > 0 && performance.now() - turned < HOLD && [...westOf(), ...layersOf(scanOf(year))].some(l => !sheets[l[1]]?.ok && !sheets[l[1]]?.bad) || fadeAt(view.s) > 0 && performance.now() - turned < HOLD && sharpOnItsWay();
+const REST = 90, HOLD = 1500;
+let scrubbing = 0, holdMap = 0, turnedTo = null, lastStep = -Infinity;
+function noteMap(drag) {
+  const m = scanOf(year), now = performance.now();
+  const rapid = drag || now - lastStep < REST;   // also covers held arrow keys
+  lastStep = now;
+  if (m !== turnedTo) {
+    const names = new Set([...westOf(aim || view), ...layersOf(m)].map(l => l[1]));
+    queued = [];
+    for (const [key, s] of squares) if (!s.done && !names.has(s.name)) { squares.delete(key); s.stop?.abort(); }
+    turnedTo = m;
+  }
+  clearTimeout(holdMap); clearTimeout(scrubbing);
+  holdMap = scrubbing = 0;
+  const resume = () => {
+    scrubbing = 0;
+    if (pic && waitingForMap()) holdMap = setTimeout(() => { holdMap = 0; repaint(); }, HOLD);
+    if (rapid) repaint();
+  };
+  if (rapid) scrubbing = setTimeout(resume, REST); else resume();
+}
+const sheet = name => { const q = sheets[name]; if (q?.ok) { q.used = performance.now(); return q; } if (!q?.src && !scrubbing) fetchSheet(name); return null; };
+const waitingForMap = () => fadeAt(view.s) > 0 && layersOf(scanOf(year)).some(l => !sheets[l[1]]?.ok && !sheets[l[1]]?.bad);
 /* What may be needed later is fetched once the map on screen is finished, so it never stands in the way. */
-const finished = () => [...westOf(), ...layersOf(scanOf(year))].every(l => sheets[l[1]]?.ok || sheets[l[1]]?.bad) && !sharpOnItsWay();
+const finished = () => !scrubbing && [...westOf(), ...layersOf(scanOf(year))].every(l => sheets[l[1]]?.ok || sheets[l[1]]?.bad) && !sharpOnItsWay();
 const later = f => { if (finished()) (window.requestIdleCallback || setTimeout)(f); else setTimeout(later, 250, f); }; let soon = false;
 /* The last year before the maps on screen came and the first year with other ones, and the maps of a year. */
 const turns = () => { const all = [...SCANS, ...WEST, ...SOUTH].map(m => m[0]).sort((a, b) => a - b); return [all.findLast(y => y <= year) - 1, all.find(y => y > year)]; }, mapsOf = y => y >= Y0 && y <= Y1 ? [westAt(y), ...southOf().length ? southBoth(y) : [], ...layersOf(scanOf(y))].filter(m => m?.[1]).map(m => m[1]) : [];
 function fetchNeighbours() {
   if (soon || slow || narrow.matches || navigator.connection?.saveData || !readyLayers().length) return;
-  soon = true; later(() => { soon = false; for (const n of turns().flatMap(mapsOf)) fetchSheet(n); });
+  soon = true; later(() => { soon = false; if (!finished()) return; for (const n of turns().flatMap(mapsOf)) fetchSheet(n); });
 }
 /* A pixel in a sheet is always a mix of a few printed colours: land, water, block or wood, with ink on top. How dark, how blue or yellow and how green it is says how much there is of each, and the same mix of the dark colours goes in a table. So land, water, blocks and woods become exactly the colours of the drawn map around the sheet. Faint ink (hatching, stains, noise from the compression) fades out, as it is much more visible on a dark ground. */
 const PRINT = { land: "#f5f5f0", water: "#a9cde1", block: "#e4d5bb", wood: "#d5e5cb", print: "#849197" };   // must be the same as in tools/background/stronger.py
@@ -194,24 +213,29 @@ function backgroundText() {
 /* The background is slow to draw, so it is kept as a picture a little larger than the map (EDGE_PX on each side). Moving the map moves the picture; it is only drawn again when it no longer covers the map, when the year changes something in it, or when the map comes to rest at a new scale. */
 const EDGE_PX = () => W < 620 ? 64 : 120, slow = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
 const dprNow = () => Math.min(2, devicePixelRatio || 1);
-let slidAt = -1e4, drawnAt = 0, drawTime = 0, catchUp = 0;   // when the timeline was last dragged, and when the picture was last drawn and how long it took
 let pic = null, aim = null;   // the view the picture was drawn for, and where a flight is going
 const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } };
 const noFade = true, tint = true;   // the old maps stay when zoomed out, and lie as a drawing over the colours of the basic map
 const mapOut = s => noFade ? 0 : farOut(s), sharp = () => year < 1985 || tint && !!SHARP[scanOf(year)[1]], fadeAt = s => sharp() ? 1 - mapOut(s) : 1 - mapOut(s) - Math.max(0, Math.min(1, (s - .3) / .06));   // how strong the old maps are. Zoomed out they give way to drawTown(). Later sheets are calm enough for every other zoom, but blurry close up; from 1985 a closer view shows the dated streets instead, which are sharper
 function baseKey(p) { const m = fadeAt(p.z) > 0 ? [...readyWest(p), ...readyLayers()].map(l => l[1]).join() + sharpKey(p) : ""; return [W, H, noFade, tint, dprNow(), farOut(p.z) > 0 || tint ? [townAt(), year >= 1970 && year < 1985 ? year : ""].join() : "", !!P.sea, !!P.seaO, blocksAt(year) && blocks[blocksAt(year)] ? blocksAt(year) : "", m, year < 1970 ? EARLY ? early().map(r => r.y).join() : "" : roadYears.findLast(y => y <= year) + (ROADS.major ? "r" : "") + (closeUp(p.z, p) ? ROADS.street ? "s" : "n" : ""), ...["rail","railO","sea","limits","garden"].map(k => (H0[k] || []).map((r, i) => (k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b)) ? i : "").join())].join("|"); }
 const covers = (p, v) => { const e = EDGE_PX(), hw = (W / 2 + e + 1) / p.s, hh = (H / 2 + e + 1) / p.s; return Math.abs(v.x - p.x) + W / 2 / v.s <= hw && Math.abs(v.y - p.y) + H / 2 / v.s <= hh; };
-/* A picture takes many times longer than the lines, and in a quick drag every few years need a new one. The slower the computer, the longer it waits before the next. The last year always gets its own. */
-const rushed = () => { const now = performance.now(), wait = drawnAt + Math.min(300, 4 * drawTime) - now; if (wait <= 0 || now - slidAt > REST) return false; clearTimeout(catchUp); catchUp = setTimeout(repaint, Math.min(wait, REST) + 10); return true; };
+/* Reuse the canvas while the timeline moves. Follow mode can still need a larger picture. */
 function placeBase(moving) {
-  moving ||= !!aim; noteMap(); if (!tint || fadeAt(view.s) <= 0 || missingSheet()) wantBlocks(blocksAt(year)); wantRoads(view.s); wantOutside(view.s); wantEarly(); wantTown(); const fresh = pic && pic.key === baseKey(pic);
-  const keep = !fresh && pic && pic.W === W && pic.H === H && covers(pic, view) && (mapOnItsWay() || rushed());
+  moving ||= !!aim;
+  const fits = pic && pic.W === W && pic.H === H && covers(pic, view);
+  if (scrubbing && fits) return positionBase();
+  if (holdMap && !waitingForMap()) { clearTimeout(holdMap); holdMap = 0; }
+  if (!tint || fadeAt(view.s) <= 0 || missingSheet()) wantBlocks(blocksAt(year)); wantRoads(view.s); wantOutside(view.s); wantEarly(); wantTown(); const fresh = pic && pic.key === baseKey(pic);
+  const keep = !fresh && fits && holdMap;
   if (!moving || (aim || pic?.s === view.s) && performance.now() - asked > 100) wantSharp();
   if (keep) { readyLayers(); readyWest(view); }   // asks for the map
-  else if (!fresh || !covers(pic, view) || (moving ? view.s / pic.s > 2.5 || !aim && !slow && Math.abs(fadeAt(view.s) - fadeAt(pic.z)) > .12 : pic.s !== view.s)) {
+  else if (!fresh || !fits || (moving ? view.s / pic.s > 2.5 || !aim && !slow && Math.abs(fadeAt(view.s) - fadeAt(pic.z)) > .12 : pic.s !== view.s)) {
     const v = !moving ? view : aim && covers(aim, view) ? aim : pic && view.s < pic.s ? { x: view.x, y: view.y, s: view.s / 1.5 } : view;   // zooming out: draw more than is needed now, and sharpen it at rest
-    pic = { x: v.x, y: v.y, s: v.s, z: v === aim ? v.s : view.s, W, H }; pic.key = baseKey(pic); const t = performance.now(); drawBase(pic); drawnAt = performance.now(); drawTime = drawnAt - t; fetchNeighbours();   // z: the zoom it is seen at. How strong the old map is and how wide the lines are follow that, or the map would flash whenever a larger picture is drawn in advance
+    pic = { x: v.x, y: v.y, s: v.s, z: v === aim ? v.s : view.s, W, H }; pic.key = baseKey(pic); drawBase(pic); fetchNeighbours();   // z: the zoom it is seen at. How strong the old map is and how wide the lines are follow that, or the map would flash whenever a larger picture is drawn in advance
   }
+  positionBase();
+}
+function positionBase() {
   const d = dprNow(), k = view.s / pic.s, r = q => Math.round(q * d) / d;
   canvas.style.transform = `translate(${r((pic.x - view.x) * view.s)}px,${r((pic.y - view.y) * view.s)}px)${k === 1 ? "" : ` scale(${k})`}`;
 }
@@ -383,7 +407,7 @@ const sharpKey = v => {
 const sharpOnItsWay = () => sharpWanted().some(q => !squares.get(q.key)?.done);
 let asked = 0, flying = 0, queued = [];
 function wantSharp() {   // only when the year has rested, and when the map lies still, is dragged or flies to a known place. The whole sheets come first
-  if (performance.now() - turned < REST || ![...westOf(), ...layersOf(scanOf(year))].every(l => sheets[l[1]]?.here || sheets[l[1]]?.bad)) return; asked = performance.now();
+  if (scrubbing || ![...westOf(), ...layersOf(scanOf(year))].every(l => sheets[l[1]]?.here || sheets[l[1]]?.bad)) return; asked = performance.now();
   const wanted = sharpWanted(), keys = new Set(wanted.map(q => q.key)); for (const [key, s] of squares) if (s.stop && !keys.has(key)) { squares.delete(key); s.stop.abort(); }   // not needed any more: makes room for those that are
   const c = aim || view, far = q => Math.hypot(q.at[0] + q.at[2] / 2 - c.x, q.at[1] + q.at[2] / 2 - c.y);   // from the middle of the view and out, so two maps that meet there get sharp together
   queued = wanted.sort((a, b) => far(a) - far(b)).filter(q => { const s = squares.get(q.key); if (s) s.used = performance.now(); return !s; }); nextSharp();
@@ -1305,13 +1329,13 @@ deck.addEventListener("keydown", e => {   // the arrow keys go from card to card
 /* ---------- year changes ---------- */
 function go(y, opt = {}) {
   if (sliding) { cancelAnimationFrame(sliding); sliding = 0; range.value = year; }
-  y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; $("#prev").disabled = y === Y0; $("#next").disabled = y === Y1; I18N.keepYear(y); if (sticky) { if (before?.follow) setFollow(true); before = null; } sticky = pointed = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
+  y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; noteMap(opt.drag); range.value = y; $("#prev").disabled = y === Y0; $("#next").disabled = y === Y1; I18N.keepYear(y); if (sticky) { if (before?.follow) setFollow(true); before = null; } sticky = pointed = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
   const keep = line && lineNow(), inList = document.activeElement?.closest(".lines"); if (line && !keep) { setLine(null); setFollow(!!before?.follow); } if (keep) line = keep; else before = null;
   drawNetwork(); drawPanel(); if (keep) { setLine(keep); if (inList) document.querySelector('.lines [aria-pressed="true"]')?.focus({ preventScroll: true }); } drawLegend(); moveCursor(); $("#bg").textContent = backgroundText(); for (const k of ["year", "cars"]) $("#view-" + k).scrollTop = 0; placed = []; callouts.replaceChildren(); dealt = null; deal(opt.drag);
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
   clearTimeout(go.h); go.h = setTimeout(() => history.replaceState(null, "", "#" + y), 250);
 }
-let sliding = 0, slideTo = 0; const slide = y => { slideTo = y; sliding ||= requestAnimationFrame(() => { sliding = 0; slidAt = performance.now(); go(slideTo, { drag: true }); }); };   // never more than one year per frame
+let sliding = 0, slideTo = 0; const slide = y => { slideTo = y; sliding ||= requestAnimationFrame(() => { sliding = 0; go(slideTo, { drag: true }); }); };   // never more than one year per frame
 range.oninput = () => slide(+range.value);
 /* Touch screens: the marker follows the finger from anywhere on the timeline. The browser's own slider only moves when the handle itself is dragged, so style.css lets touches pass through it. */
 const timeline = $("#time"); let finger = null;
