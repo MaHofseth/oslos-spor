@@ -239,7 +239,7 @@ function positionBase() {
   const d = dprNow(), k = view.s / pic.s, r = q => Math.round(q * d) / d;
   canvas.style.transform = `translate(${r((pic.x - view.x) * view.s)}px,${r((pic.y - view.y) * view.s)}px)${k === 1 ? "" : ` scale(${k})`}`;
 }
-const [tintSheet, drySheet, frameSheet] = [0, 1, 2].map(() => document.createElement("canvas"));
+const [tintSheet, drySheet, paleSheet, reachMask, gapMask, inkMask, colourMask] = [0, 1, 2, 3, 4, 5, 6].map(() => document.createElement("canvas"));
 /* The city limits of the year: a grey striped line, over the old maps and under the lines and names. The colour of the land comes first, so the print of an old map does not hide it. All stretches go in one path, or the band would be darker where two meet. */
 let limitPath = {};
 function drawLimits(z) {
@@ -249,13 +249,24 @@ function drawLimits(z) {
 }
 /* Before 1956 the yellow fields lie under the old maps, and that takes a little blue out of the water there. The drawn sea around the maps gets the same colour, or the edge of a map shows as a line across the fjord. */
 const besideField = () => { const a = rgb2(C.water), b = rgb2(C.field); return `rgb(${a.map((v, i) => Math[dark.matches ? "max" : "min"](v, b[i])).join()})`; }, rgb2 = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-/* The old maps lie like paper on a pale map: what is around them loses most of its colour, and all the sheets of the year share one white border with a shadow. The border is made from their outline, so it also fits sheets that are not square. */
-function drawTable() {
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); for (const [how, c, a] of [["saturation", "#808080", .5], ["source-over", dark.matches ? "#15181b" : "#eceae3", .68]]) { ctx.globalCompositeOperation = how; ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fillRect(0, 0, canvas.width, canvas.height); } ctx.restore();
+/* The old maps have no border: they run out softly, in two steps. The print fades just inside the edge of the sheets, and the colours go on across the edge on the drawn map before that turns pale. So there is no line where everything stops.
+   Both fades are soft pictures of where the sheets of the year lie, SOFT times smaller than the map and reaching past it on all sides (room). They come from the sheets themselves, so they also fit sheets that are not square. The blur is that of a shadow, since Safari has no ctx.filter. */
+const SOFT = 5;
+function edgeMasks(layers, v) {
+  const e = EDGE_PX(), room = 2 * e, w = Math.ceil((W + 2 * e + 2 * room) / SOFT), h = Math.ceil((H + 2 * e + 2 * room) / SOFT), k = v.s / SOFT, wide = e * v.s / v.z / SOFT;
+  const clean = c => { sizeTo(c, w, h); const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.shadowColor = "transparent"; g.clearRect(0, 0, w, h); return g; };
+  const reach = clean(reachMask), west = westAt(year), asked = westOf(v); reach.setTransform(k, 0, 0, k, w / 2 - v.x * k, h / 2 - v.y * k);
+  for (const m of layers) reach.drawImage(sheet(m[1]), m[2], m[3], m[4] - m[2], m[5] - m[3]);
+  if (layers.length) for (const m of [west, ...southBoth(year)]) if (m?.[1] && !asked.includes(m)) reach.fillRect(m[2], m[3], m[4] - m[2], m[5] - m[3]);   // a sheet too far away to be fetched yet still counts, or the map would fade towards it
+  const gap = clean(gapMask); gap.fillRect(0, 0, w, h); gap.globalCompositeOperation = "destination-out"; gap.drawImage(reachMask, 0, 0);
+  const blur = (to, from, size, times) => { const g = clean(to); g.shadowColor = "#000"; g.shadowBlur = size; g.shadowOffsetX = 2 * w; for (let i = 0; i < times; i++) g.drawImage(from, -2 * w, 0); };   // only the shadow lands on the picture. Laid on several times it reaches full strength sooner
+  blur(inkMask, gapMask, wide * .4, 5); blur(colourMask, reachMask, wide * .6, 2);
+  return (g, mask, dpr) => { g.globalCompositeOperation = "destination-out"; g.imageSmoothingQuality = "high"; g.drawImage(mask, (W / 2 + e - w * SOFT / 2) * dpr, (H / 2 + e - h * SOFT / 2) * dpr, w * SOFT * dpr, h * SOFT * dpr); };
 }
-function drawFrame(old, flat, dpr) {
-  const n = 5 * dpr, paper = flat(frameSheet, g => { for (let i = 0; i < 16; i++) g.drawImage(old, Math.round(n * Math.cos(i * Math.PI / 8)), Math.round(n * Math.sin(i * Math.PI / 8))); g.globalCompositeOperation = "source-in"; g.fillStyle = dark.matches ? "#4a5157" : "#fdfcf8"; g.fillRect(0, 0, old.width, old.height); });
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.shadowColor = `rgb(20 25 30/${dark.matches ? .7 : .38})`; ctx.shadowBlur = 20 * dpr; ctx.shadowOffsetY = 6 * dpr; ctx.drawImage(paper, 0, 0); ctx.restore();
+/* Away from the old maps the drawn map loses most of its colour. */
+function drawPale(flat, cut, dpr) {
+  const pale = flat(paleSheet, g => { g.drawImage(canvas, 0, 0); for (const [how, c, a] of [["saturation", "#808080", .5], ["source-over", dark.matches ? "#15181b" : "#eceae3", .68]]) { g.globalCompositeOperation = how; g.globalAlpha = a; g.fillStyle = c; g.fillRect(0, 0, canvas.width, canvas.height); } g.globalAlpha = 1; cut(g, colourMask, dpr); });
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(pale, 0, 0); ctx.restore();
 }
 function drawBase(v) {
   const dpr = slow ? Math.min(1.5, dprNow()) : dprNow(), s = v.s, z = v.z, px = 1 / z, e = EDGE_PX(), w = W + 2 * e, h = H + 2 * e;
@@ -277,11 +288,11 @@ function drawBase(v) {
   }
   line("rail", C.rail, .8); if (out) line("railO", C.rail, .8);
   const fade = fadeAt(z), layers = fade > 0 ? [...readyWest(v), ...readyLayers()] : []; const put = (to, alpha) => { layers.forEach((m, i) => drawSheet(to, m, v, alpha, layers[i + 1], dpr)); to.globalAlpha = 1; };
-  if (over) drawTable();
+  const cut = over && edgeMasks(layers, v); if (over) drawPale(flat, cut, dpr);
   if (!over) put(ctx, fade); else if (layers.length) {   // the sheets are put together first, so a lower one does not shine through
     const old = flat(tintSheet, g => { g.setTransform(ctx.getTransform()); put(g, 1); }), g = dry.getContext("2d"), lay = how => { g.globalCompositeOperation = how; g.drawImage(old, 0, 0); };
     for (let i = 0; i < 4; i++) lay(dark.matches ? "lighten" : "darken");   // for each point the darker of map and basic colour is kept (the lighter in dark mode): colour shows where the old map is blank. Four times, so the soft edge of a sheet gets its full colour too
-    lay("destination-in"); drawFrame(old, flat, dpr); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = fade; ctx.drawImage(dry, 0, 0); ctx.restore();   // today's water and the drawn railways go away where there is a sheet: shoreline, rivers and railways are the old map's own
+    lay("destination-in"); cut(g, inkMask, dpr); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = fade; ctx.drawImage(dry, 0, 0); ctx.restore();   // today's water and the drawn railways go away where there is a sheet: shoreline, rivers and railways are the old map's own
   }
   drawLimits(z);
 }
