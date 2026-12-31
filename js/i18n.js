@@ -1,12 +1,13 @@
 /* Language and page texts. Loaded in <head>, so the page is never drawn in the wrong language first.
-   The visitor's own choice wins. Otherwise the page is in Norwegian, and visitors whose browser prefers English are asked once. */
+   English has its own address, /en/, and is always in English. The front page is in Norwegian: visitors who have chosen English
+   are sent on to /en/, and visitors whose browser prefers English are asked once. */
 window.I18N = (() => {
 "use strict";
 const STR = {
 en: {
   loadError: "The map couldn’t load.", carsError: "The vehicle list couldn’t load.", retry: "Try again",
   locale: "en-GB", sources: "sources.html",
-  title: "Oslos spor",
+  title: "Oslos spor", pageTitle: "Oslos spor – Oslo’s trams and metro 1875–2026",
   tabYear: "Year", tabMap: "Map", tabLines: "Lines", tabCars: "Vehicles", tabAll: "Changes", tabAbout: "About",
   details: "Year details", views: "Panel view", map: "Map of Oslo's tram and metro tracks", language: "Language",
   more2: "Show more", nextYear: "Next year", prevYear: "Previous year", zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "Fit the network", fitLong: "Fit the network to the map", notes: "Show or hide numbers and text boxes", notesLong: "Numbers and text boxes on the map",
@@ -31,7 +32,7 @@ en: {
 nb: {
   loadError: "Kartet kunne ikke lastes inn.", carsError: "Vogntypene kunne ikke lastes inn.", retry: "Prøv igjen",
   locale: "nb-NO", sources: "kilder.html",
-  title: "Oslos spor",
+  title: "Oslos spor", pageTitle: "Oslos spor – trikken og T-banen 1875–2026",
   tabYear: "Året", tabMap: "Kart", tabLines: "Linjer", tabCars: "Vogntyper", tabAll: "Endringer", tabAbout: "Om",
   details: "Om året", views: "Visning", map: "Kart over trikke- og T-banespor i Oslo", language: "Språk",
   more2: "Vis mer", nextYear: "Neste år", prevYear: "Forrige år", zoomIn: "Zoom inn", zoomOut: "Zoom ut", fit: "Vis hele nettet", fitLong: "Vis hele nettet på kartet", notes: "Vis eller skjul tall og tekstbokser", notesLong: "Tall og tekstbokser på kartet",
@@ -55,27 +56,33 @@ nb: {
 } };
 const known = v => /^(nb|nn|no)\b/i.test(v || "") ? "nb" : /^en\b/i.test(v || "") ? "en" : null;
 const asked = known(new URLSearchParams(location.search).get("lang")); let kept = null;
-try { if (asked) localStorage.setItem("lang", asked); kept = known(localStorage.getItem("lang")); } catch { /* storage switched off: the choice lasts for this page */ }
-const english = (navigator.languages?.length ? [...navigator.languages] : [navigator.language]).map(known).find(Boolean) === "en", lang = asked || kept || "nb", t = STR[lang], root = document.documentElement;
-root.lang = lang; if (lang !== "nb") root.classList.add("wait");   // the page is written in Norwegian; hide it until apply() has run
+const keep = to => { try { localStorage.setItem("lang", to); } catch { /* storage switched off: the choice lasts for this page */ } };
+if (asked) keep(asked); try { kept = known(localStorage.getItem("lang")); } catch { /* storage switched off */ }
+const english = (navigator.languages?.length ? [...navigator.languages] : [navigator.language]).map(known).find(Boolean) === "en", root = document.documentElement, disk = location.protocol === "file:";   // a folder address such as en/ does not open from disk
+const own = known(root.lang), lang = own === "en" ? "en" : asked || kept || "nb", t = STR[lang];
+if (lang !== own) { root.lang = lang; root.classList.add("wait"); if (!disk) location.replace("en/" + location.hash); }   // hidden until /en/ opens, or until apply() has run
 const v = (document.currentScript.src.match(/\?v=\w+/) || [""])[0], text = `js/text.${lang}.js${v}`;   // same version mark as the page's other files
 document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "script", href: text }));
 function apply() {
-  document.title = t.title;
+  document.title = t.pageTitle;
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = t[e.dataset.t];
   for (const e of document.querySelectorAll("[data-html]")) e.innerHTML = t[e.dataset.html];
   for (const e of document.querySelectorAll("[data-label]")) e.setAttribute("aria-label", t[e.dataset.label]);
   for (const e of document.querySelectorAll("[data-title]")) e.title = t[e.dataset.title];
-  for (const a of document.querySelectorAll(".lang a")) if (a.lang === lang) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+  for (const a of document.querySelectorAll(".lang a")) {
+    if (a.lang === lang) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    if (disk && a.lang === "en") a.href = "?lang=en";
+    a.addEventListener("click", () => keep(a.lang));
+  }
   if (asked) try { history.replaceState(null, "", location.pathname + location.hash); } catch { /* local file */ }   // a shared link should follow the reader's own language
   root.classList.remove("wait");
 }
 /* Asked once, on top of the finished Norwegian page. Closing the box with Esc keeps Norwegian. */
 function ask() {
-  if (asked || kept || !english) return;
+  if (lang === "en" || asked || kept || !english) return;
   const box = document.createElement("dialog"); box.id = "ask"; box.lang = "en"; box.setAttribute("aria-labelledby", "ask-title");
   box.innerHTML = `<h2 id="ask-title" tabindex="-1" autofocus>Norwegian or English?</h2><p>Your browser is set to English. You can change this later${matchMedia("(max-width:820px)").matches ? " under “Om”" : " at the top of the page"}.</p><div><button value="nb" lang="nb">Norsk</button><button value="en">English</button></div>`;
-  const pick = to => { try { localStorage.setItem("lang", to); } catch { /* storage switched off */ } box.remove(); if (to === "en") location.assign("?lang=en" + location.hash); };
+  const pick = to => { keep(to); box.remove(); if (to === "en") location.assign((disk ? "?lang=en" : "en/") + location.hash); };
   for (const b of box.querySelectorAll("button")) b.onclick = () => pick(b.value);
   box.oncancel = () => pick("nb");
   document.body.append(box); box.showModal();
