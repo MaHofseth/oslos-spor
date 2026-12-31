@@ -1191,7 +1191,7 @@ function showEvent(e, y, from) {
 }
 function buildAll() {
   const v = $("#view-all"); v.append(el("h2", { textContent: T.allTitle }), el("p", { className: "d", textContent: T.allIntro }));
-  for (const r of perYear) { const y = r.y; if (!r.up && !r.down && !pinned(y).length) continue; v.append(el("h3", {}, el("button", { textContent: y, onclick: () => { tab("year"); go(y); if (narrow.matches) scrollTo(0, 0); } })), el("div", { className: "k", textContent: `${T.updown(km(r.up), km(r.down))}. ${T.inService(km(r.tram), km(r.suburban), km(r.metro))}` }), el("ul", {}, ...pinned(y).map(e => el("li", {}, el("button", { title: T.show, onclick: ev => showEvent(e, y, ev.currentTarget) }, el("span", { className: "k " + (e.kind || ""), textContent: VERB[e.type] || T.event }), el("span", { textContent: e.title })))))); }
+  for (const r of perYear) { const y = r.y; if (!r.up && !r.down && !pinned(y).length) continue; v.append(el("h3", {}, el("button", { textContent: y, onclick: () => { tab("year"); go(y); if (narrow.matches) scrollTo(0, 0); } })), el("div", { className: "k", textContent: `${T.updown(km(r.up), km(r.down))}. ` }, el("span", { className: "in-service", textContent: T.inService(km(r.tram), km(r.suburban), km(r.metro)) })), el("ul", {}, ...pinned(y).map(e => el("li", {}, el("button", { title: T.show, onclick: ev => showEvent(e, y, ev.currentTarget) }, el("span", { className: "k " + (e.kind || ""), textContent: VERB[e.type] || T.event }), el("span", { textContent: e.title })))))); }
 }
 function buildAbout() { const v = $("#view-about"); v.innerHTML = X.about; const t = v.querySelector("#uncertain"); if (t) for (const s of segs.filter(s => /low|guess/.test(s.conf))) t.append(el("tr", {}, el("td", { textContent: s.name }), el("td", { textContent: `${fmtDate(s.open)} – ${s.close ? fmtDate(s.close) : T.today}` }))); }
 /* Tabs are filled when they are open, and only when the year has changed since the last time. */
@@ -1382,7 +1382,7 @@ document.addEventListener("touchend", e => {
 addEventListener("online", () => { loadBackground(); setTimeout(repaint, 5100); }); addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
 
 /* ---------- pan and zoom ---------- */
-let hoverAt = null; const ptr = new Map(); let pinch = 0, settle = 0, moved = false, start = [0, 0], lastTap = 0; let pause = 0; const settled = (ms = 180) => { clearTimeout(pause); pause = setTimeout(wantSharp, 60); clearTimeout(settle); settle = setTimeout(() => { settle = 0; paint(); layoutCallouts(); }, ms); };   // the sharp map is asked for at the first pause, before the picture is drawn anew
+let hoverAt = null; const ptr = new Map(); let pinch = 0, settle = 0, moved = false, start = [0, 0], lastTap = -Infinity; let pause = 0; const settled = (ms = 180) => { clearTimeout(pause); pause = setTimeout(wantSharp, 60); clearTimeout(settle); settle = setTimeout(() => { settle = 0; paint(); layoutCallouts(); }, ms); };   // the sharp map is asked for at the first pause, before the picture is drawn anew
 function zoomAt(px, py, f) { cancelAnimationFrame(anim); aim = before = null; const [x, y] = toWorld(px, py); view.s = Math.min(1.1, Math.max(minS(), view.s * f)); view.x = x - (px - W / 2) / view.s; view.y = y - (py - H / 2) / view.s; setFollow(false); hideTip(); repaint(true); settled(); }
 map.addEventListener("wheel", e => { e.preventDefault(); const m = map.getBoundingClientRect(); zoomAt(e.clientX - m.left, e.clientY - m.top, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022))); }, { passive: false });
 map.addEventListener("pointerdown", e => { if (e.button || e.ctrlKey || e.target.closest("button,a,#legend")) return; map.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); map.classList.add("drag"); map.style.cursor = ""; pinch = 0; if (ptr.size === 1) { moved = false; start = [e.clientX, e.clientY]; } });
@@ -1395,7 +1395,12 @@ map.addEventListener("pointermove", e => {
 });
 const wholeNetwork = () => { before = null; hideTip(); if (narrow.matches && sticky) { sticky = null; setFocus(null); } setFollow(true); followNetwork(true); };
 const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !moved; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) { map.classList.remove("drag"); if (settle && e.pointerType !== "mouse") settled(40); }   // the fingers are lifted: no need to wait for more
-  if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else if (pinTip(e)) onPin = true; else { const m = map.getBoundingClientRect(); if (clickLine(e.clientX - m.left, e.clientY - m.top, 16)) onPin = true; else hoverLine(e); } }
+  if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? -Infinity : e.timeStamp;
+    const m = map.getBoundingClientRect(), x = e.clientX - m.left, y = e.clientY - m.top;
+    if (twice) zoomAt(x, y, 1.5);
+    else if (pinTip(e) || clickLine(x, y, 16)) onPin = true;
+    else hoverLine(e);
+  }
   else if (e.type === "pointerup" && e.pointerType === "mouse" && !e.button && !moved && !ptr.size && !e.target.closest("button,a,#legend")) { const m = map.getBoundingClientRect(), v = pinNear(e.clientX - m.left, e.clientY - m.top, 13); if (v) { onPin = true; readEvent(v); } else if (clickLine(e.clientX - m.left, e.clientY - m.top, 9)) onPin = true; }
 };
 map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop); map.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse") return; hoverAt = null; hideTip(); });   // a finger leaves as soon as it is lifted: the box it opened stays until the next touch
@@ -1409,7 +1414,7 @@ readColors(); W = map.clientWidth; H = map.clientHeight;
 const arrange = () => { placeLegend(); placeStep();
   /* On phones "Året" is only the map and the timeline: figures and legend go to "Linjer", the changes of the year to the cards on the map. "Endringer" is the list of all years. */
   $("#tab-year").textContent = narrow.matches ? T.tabMap : T.tabYear;   // on phones this tab is only the map
-  if (narrow.matches) { $("#map-summary").append($("#totals")); $("#view-lines").after($("#more"), $("#key")); $("#view-all").before($("#changes-title"), $("#changes"), $("#quiet"), $("#loops")); $("#view-about").before($(".lang")); }
+  if (narrow.matches) { $("#map-summary").prepend($("#totals")); $("#view-lines").after($("#more"), $("#key")); $("#view-all").before($("#changes-title"), $("#changes"), $("#quiet"), $("#loops")); $("#view-about").before($(".lang")); }
   else $(".top").append($(".lang")), $("#view-year").append(...["totals", "changes-title", "changes", "quiet", "loops", "more", "key"].map(k => $("#" + k)));
 };
 narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); dealt = null; deal(); if (sticky) rowOf(sticky)?.classList.add("on"); layoutCallouts(); }); arrange();
