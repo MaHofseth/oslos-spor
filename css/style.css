@@ -257,25 +257,26 @@ a{color:var(--link)}
   #panel>.lang{order:4;margin:18px var(--panel-gutter) 0;font-size:15px} #app:not([data-tab=about])>#panel>.lang{display:none}
   .reading #map,#app[data-tab=cars] #map{display:none} #panel #view-cars{flex:none;box-sizing:border-box;min-height:calc(100svh - var(--head) - var(--year) - var(--time));border-top:var(--divider)}   /* vehicles change with the year, so the timeline stays */
   /* Reserve three rows under the population so changes in operator count cannot move the map controls. */
-  #totals{flex:none;box-sizing:border-box;height:calc(86px + var(--divider-width));overflow:auto;align-content:start;grid-auto-rows:22px;line-height:18px;margin:0;padding:6px var(--panel-gutter);border-top:var(--divider);grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 16px} .tot,.tot.part{grid-template-columns:22px 1fr auto;gap:6px;font-size:13px;white-space:nowrap;padding:2px 0;color:var(--ink)} .tot svg{width:22px} .tot.head,.tot.sum{display:none}
+  #totals{flex:none;box-sizing:border-box;height:calc(86px + var(--divider-width));align-content:start;grid-auto-rows:22px;line-height:18px;margin:0;padding:6px var(--panel-gutter);border-top:var(--divider);gap:4px 16px} .tot,.tot.part{grid-template-columns:22px 1fr auto;gap:6px;font-size:13px;white-space:nowrap;padding:2px 0;color:var(--ink)} .tot.part b{font-weight:600} .tot svg{width:22px} .tot.head,.tot.sum{display:none}
   .ev{grid-template-columns:26px 1fr 12px;align-items:center;padding:11px 0} .ev::after{content:"";width:7px;height:7px;border:solid var(--ink2);border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)} .ev[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)} #changes li:has(>button.ev:hover){background:none} #changes li:has(>.ev.on){background:var(--hover);box-shadow:calc(-1 * var(--panel-gutter)) 0 var(--hover),var(--panel-gutter) 0 var(--hover)}
   #view-all li button{padding-block:12px;-webkit-tap-highlight-color:transparent} #view-all li button:active{background:var(--hover)}
   .more{padding:0 0 14px 36px} .more p{margin:0 0 10px;font-size:14.5px;line-height:1.5} .more .jump,.more .photo{display:inline-flex;align-items:center;box-sizing:border-box;height:36px;margin:0 6px 6px 0;padding:0 12px;font-size:14px;vertical-align:top} .more .src{padding:4px 0 0}
   details{border-top:var(--divider)} #more{margin-top:18px} #key{margin-bottom:28px;border-bottom:var(--divider)} summary{display:flex;justify-content:space-between;align-items:center;padding:13px 0;font-weight:600;cursor:pointer;list-style:none} summary::-webkit-details-marker{display:none}
   summary::after{content:"";width:7px;height:7px;margin-right:2px;border:solid var(--ink2);border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)} [open]>summary::after{transform:translateY(2px) rotate(225deg)}
   #facts{padding-bottom:14px} #facts h2:first-child{margin-top:4px}
-  #legend{position:static;box-shadow:none;padding:2px 0 12px}
+  #legend{position:static;box-shadow:none;padding:2px 0 14px;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px} #legend .grp{display:contents} #legend .row{grid-template-columns:22px minmax(0,1fr);column-gap:8px;align-content:start} #legend svg{width:22px}
 }
 @media (max-width:820px){.kinds button{padding:9px 8px} .yearhead>#sparks{height:calc(100% - var(--pop,0px))} #year.hat::before{width:.3em;height:.36em}}
-@media (min-width:360px) and (max-width:820px){#totals{grid-template-columns:repeat(2,minmax(max-content,1fr))}}
-/* Company breakdowns have longer labels than mode totals. */
-@media (max-width:459px){#totals:has(.tot.part){grid-template-columns:1fr}}
-@media (max-width:405px){#totals{column-gap:10px} .tot,.tot.part{grid-template-columns:18px 1fr auto;gap:5px;font-size:12.5px} .tot svg{width:18px}}
+/* Two to a row, in every year: at most five kinds run at once, so the three rows hold them all and nothing has to be scrolled */
+@media (max-width:820px){#totals{grid-template-columns:repeat(2,minmax(max-content,1fr))}}
+@media (max-width:405px){#totals{column-gap:8px} .tot,.tot.part{grid-template-columns:18px 1fr auto;gap:4px;font-size:12.5px} .tot svg{width:18px}}
+@media (max-width:374px){#totals{column-gap:8px} .tot,.tot.part{grid-template-columns:16px 1fr auto;gap:4px;font-size:12px} .tot svg{width:16px}}
+@media (max-width:359px){#totals{column-gap:6px} .tot,.tot.part{grid-template-columns:12px 1fr auto;gap:3px;font-size:11px} .tot svg{width:12px} #legend{font-size:12px;column-gap:10px} #legend .row{column-gap:6px}}
 @media (max-width:389px){#app{--panel-gutter:16px} .tabs{gap:6px;font-size:13px} .yearhead{--yearcol:75px} #year{font-size:51px} .era{font-size:12px} .era strong{font-size:13px}}
 @media (max-width:369px){#app[data-tab=lines] #down{right:auto;left:8px;bottom:28px;width:40px;height:40px} #step{right:8px;bottom:8px} #step button{width:40px;height:40px}}   /* no room for all three in a row */
 @media (max-width:359px){.card .t{font-size:14px} .card>button{gap:9px} #app{--year:calc(84px + var(--pop))}}
 @media (max-width:820px) and (max-height:640px){
-  #totals{height:calc(52px + var(--divider-width));padding-block:4px;row-gap:0}
+  #totals{height:calc(62px + var(--divider-width));padding-block:4px;grid-auto-rows:18px;row-gap:0} .tot,.tot.part{padding:0}
   #app[data-tab=lines] #map{flex-basis:150px}
 }
 /* A phone on its side: the cards lie beside the year, in the row where the text about the period is on the other tabs, so they cover nothing of the map (--cards is 0). --card is how high they are. The tabs and the timeline are a little lower too */
